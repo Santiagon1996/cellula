@@ -48,8 +48,9 @@ export function ContinuousBackground() {
         timeline
           .set(atmosphere, { opacity: 1, '--chromatic-edge-fade': '0%' }, 0)
           .set(overlap, { opacity: 0 }, 0)
+          .set(slate, { opacity: 1 }, 0)
           .set(gradient, { opacity: 1 }, 0)
-          .set(cream, { opacity: 0 }, 0)
+          .set(cream, { opacity: 1 }, 0)
           .set([copy, ...paragraphs], { opacity: 1, y: 0 }, 0)
           .set(copy, { color: creamColor }, 0);
 
@@ -89,18 +90,27 @@ export function ContinuousBackground() {
             }, revealStart)
             .to(target, { opacity: 0, y: -8, duration: Math.max(fadeEnd - fadeStart, 0.001) }, fadeStart);
         }
-        // The existing full-viewport layer now follows a continuous spatial
-        // blend in the measured editorial gap. Text remains over Slate; the
-        // heading reaches an already Cream surface. No section owns a seam.
+        // Retire Slate over the measured closing-to-heading journey. Keep its
+        // opaque edge behind the closing lines until they leave the viewport.
+        // Only this decorative layer is masked; editorial content is untouched.
+        const transitionStart = Math.max(heroBottom, copyBottom - viewport * 0.16);
+        const transitionEnd = Math.max(transitionStart + 1, copyBottom + viewport * 0.02, headingTop - viewport * 0.2);
+        const feather = viewport * 0.48;
+        const opacityStart = Math.min(transitionEnd, Math.max(transitionStart, copyBottom + viewport * 0.02));
+        // The old underlay can already enter the last pixels of a tall Hero.
+        // Preserve that T1 contribution, then retire it before the T2 mask starts.
         const editorialGap = Math.max(headingTop - copyBottom, 1);
         const bandStart = copyBottom + editorialGap * 0.12;
         const bandEnd = headingTop - editorialGap * 0.12;
+        const underlayEnd = Math.min(transitionStart, heroBottom + viewport * 0.16);
 
         const maskStartAt = at(heroTop);
         const blendStartAt = blendStart;
         const heroEndAt = heroEnd;
         const atmosphereEndAt = at(copyBottom - viewport * 0.16);
-        const creamStartAt = at(bandEnd);
+        const transitionStartAt = at(transitionStart);
+        const transitionEndAt = at(transitionEnd);
+        const opacityStartAt = at(opacityStart);
 
         timeline
           .fromTo(overlap, { opacity: 0 }, {
@@ -130,15 +140,38 @@ export function ContinuousBackground() {
             '--chromatic-transition-end': `${bandEnd - heroTop - range}px`,
             duration: 1, immediateRender: false,
           }, 0)
-          .fromTo(cream, { opacity: 0 }, {
-            opacity: 1, duration: Math.max(1 - creamStartAt, 0.001), immediateRender: false,
-          }, creamStartAt);
+          .fromTo(gradient, { opacity: 1 }, {
+            opacity: 0, duration: Math.max(at(underlayEnd) - heroEndAt, 0.001), immediateRender: false,
+          }, heroEndAt)
+          .fromTo(slate, {
+            '--chromatic-transition-start': `${viewport}px`,
+            '--chromatic-transition-end': `${viewport + feather}px`,
+          }, {
+            '--chromatic-transition-start': `${-feather}px`,
+            '--chromatic-transition-end': '0px',
+            duration: Math.max(transitionEndAt - transitionStartAt, 0.001), immediateRender: false,
+          }, transitionStartAt)
+          .fromTo(slate, { '--chromatic-reading-bottom': `${copyBottom - heroTop}px` }, {
+            '--chromatic-reading-bottom': `${copyBottom - heroTop - range}px`,
+            duration: 1, immediateRender: false,
+          }, 0)
+          .fromTo(slate, { opacity: 1 }, {
+            opacity: 0, ease: 'power2.out',
+            duration: Math.max(transitionEndAt - opacityStartAt, 0.001), immediateRender: false,
+          }, opacityStartAt);
 
         timeline.progress(getScrollProgress());
         // A paused timeline at exactly zero need not render its starting set.
-        // Initialize the same measured blend explicitly, also on restored scroll.
+        // Initialize the same measured mask explicitly, also on restored scroll.
+        const transitionProgress = Math.min(1, Math.max(0, (window.scrollY - transitionStart) / (transitionEnd - transitionStart)));
+        gsap.set(slate, {
+          '--chromatic-transition-start': `${viewport - (viewport + feather) * transitionProgress}px`,
+          '--chromatic-transition-end': `${(viewport + feather) * (1 - transitionProgress)}px`,
+          '--chromatic-reading-bottom': `${copyBottom - window.scrollY}px`,
+          '--chromatic-reading-feather': `${feather}px`,
+        });
         gsap.set(gradient, {
-          opacity: 1,
+          opacity: 1 - Math.min(1, Math.max(0, (window.scrollY - heroBottom) / Math.max(1, underlayEnd - heroBottom))),
           '--chromatic-transition-start': `${bandStart - window.scrollY}px`,
           '--chromatic-transition-end': `${bandEnd - window.scrollY}px`,
         });

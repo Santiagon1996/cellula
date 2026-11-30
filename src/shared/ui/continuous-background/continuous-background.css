@@ -31,6 +31,8 @@
   opacity: 0;
 }
 
+.continuous-background__composition { isolation: isolate; }
+
 .home-atmosphere {
   --chromatic-edge-fade: 0%;
   -webkit-mask-image: linear-gradient(
@@ -50,6 +52,20 @@
 .continuous-background__layer--slate {
   opacity: 1;
   background-color: #5b5e74;
+  /* Fully opaque throughout T1. T2 withdraws this origin surface upward,
+     revealing the existing Cream layer, with Slate protecting the closing. */
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000 max(var(--chromatic-reading-bottom, 0px), var(--chromatic-transition-start, 100vh)),
+    transparent max(calc(var(--chromatic-reading-bottom, 0px) + var(--chromatic-reading-feather, 48vh)), var(--chromatic-transition-end, 148vh))
+  );
+  mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000 max(var(--chromatic-reading-bottom, 0px), var(--chromatic-transition-start, 100vh)),
+    transparent max(calc(var(--chromatic-reading-bottom, 0px) + var(--chromatic-reading-feather, 48vh)), var(--chromatic-transition-end, 148vh))
+  );
 }
 
 .continuous-background__layer--hero-overlap {
@@ -60,6 +76,7 @@
 }
 
 .continuous-background__layer--intro-gradient {
+  /* Preserve its existing T1 contribution; the controller retires it before T2. */
   background: linear-gradient(
     180deg,
     rgba(237, 232, 224, 0) var(--chromatic-transition-start, 100vh),
@@ -68,6 +85,7 @@
 }
 
 .continuous-background__layer--cream {
+  z-index: -1;
   background-color: var(--color-cream);
 }
 

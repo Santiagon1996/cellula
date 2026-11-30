@@ -149,7 +149,7 @@ afterEach(() => {
 });
 
 describe('ContinuousBackground', () => {
-  it('anchors one shared blend between the measured copy and heading instead of switching section surfaces', () => {
+  it('withdraws Slate over Cream between the measured closing and heading, preserving the reading interval', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       let top = 0;
       let height = 0;
@@ -160,22 +160,44 @@ describe('ContinuousBackground', () => {
       return { top, bottom: top + height, height, left: 0, right: 390, width: 390, x: 0, y: top, toJSON: () => ({}) };
     });
     const { unmount } = renderBackground(false, true);
-    const gradient = document.querySelector('[data-chromatic-layer="intro-gradient"]');
+    const slate = document.querySelector('[data-chromatic-layer="slate"]');
     const timeline = motion.timelines[0]!;
+    const viewport = window.innerHeight;
+    const feather = viewport * .48;
+    const start = Math.max(900, 2200 - viewport * .16);
+    const end = Math.max(start + 1, 2200 + viewport * .02, 2700 - viewport * .2);
+    expect(timeline.set).toHaveBeenCalledWith(slate, { opacity: 1 }, 0);
+    expect(timeline.set).toHaveBeenCalledWith(document.querySelector('[data-chromatic-layer="cream"]'), { opacity: 1 }, 0);
+    const gradient = document.querySelector('[data-chromatic-layer="intro-gradient"]');
     expect(timeline.set).toHaveBeenCalledWith(gradient, { opacity: 1 }, 0);
-    expect(motion.set).toHaveBeenCalledWith(gradient, {
-      opacity: 1,
-      '--chromatic-transition-start': '2260px',
-      '--chromatic-transition-end': '2640px',
+    const underlay = timeline.fromTo.mock.calls.find(([target, , vars]) => target === gradient && vars.opacity === 0)!;
+    expect(underlay[3] * 2700).toBeCloseTo(900);
+    expect((underlay[3] + underlay[2].duration) * 2700).toBeLessThan(start);
+    expect(motion.set).toHaveBeenCalledWith(slate, {
+      '--chromatic-transition-start': `${viewport}px`,
+      '--chromatic-transition-end': `${viewport + feather}px`,
+      '--chromatic-reading-bottom': '2200px',
+      '--chromatic-reading-feather': `${feather}px`,
     });
-    expect(timeline.fromTo).toHaveBeenCalledWith(gradient, {
-      '--chromatic-transition-start': '2260px',
-      '--chromatic-transition-end': '2640px',
+    expect(timeline.fromTo).toHaveBeenCalledWith(slate, {
+      '--chromatic-transition-start': `${viewport}px`,
+      '--chromatic-transition-end': `${viewport + feather}px`,
     }, {
-      '--chromatic-transition-start': '-440px',
-      '--chromatic-transition-end': '-60px',
-      duration: 1, immediateRender: false,
+      '--chromatic-transition-start': `${-feather}px`,
+      '--chromatic-transition-end': '0px',
+      duration: expect.any(Number), immediateRender: false,
+    }, start / 2700);
+    const mask = timeline.fromTo.mock.calls.find(([target, , vars]) => target === slate && vars['--chromatic-transition-end'] === '0px')!;
+    expect(mask[2].duration).toBeCloseTo((end - start) / 2700);
+    expect(timeline.fromTo).toHaveBeenCalledWith(slate, {
+      '--chromatic-reading-bottom': '2200px',
+    }, {
+      '--chromatic-reading-bottom': '-500px', duration: 1, immediateRender: false,
     }, 0);
+    const fade = timeline.fromTo.mock.calls.find(([target, , vars]) => target === slate && vars.opacity === 0)!;
+    expect(fade[3] * 2700).toBeCloseTo(2200 + viewport * .02);
+    expect((fade[3] + fade[2].duration) * 2700).toBeCloseTo(end);
+    expect(fade[2].ease).toBe('power2.out');
     expect(motion.triggers[0]!.options).toMatchObject({ endTrigger: document.querySelector('[data-about-identity] h2'), end: 'top top' });
     Object.defineProperty(window, 'scrollY', { configurable: true, value: 2000 });
     motion.triggers[0]!.options.onUpdate({ progress: .9 });
@@ -222,7 +244,7 @@ describe('ContinuousBackground', () => {
     expect(motion.triggers[0]!.kill).toHaveBeenCalledOnce();
   });
 
-  it('precomposes the Hero overlap, vertical introduction gradient, and Cream finish', () => {
+  it('retains the four decorative layers for the Hero overlap and Slate withdrawal over Cream', () => {
     renderBackground();
 
     expect(document.querySelector('[data-chromatic-composition="home-about"]')).toBeInTheDocument();
@@ -273,8 +295,7 @@ describe('ContinuousBackground', () => {
     const animatedTargets = motion.timelines[0]!.fromTo.mock.calls.map(([target]) => target);
     expect(animatedTargets).toEqual(expect.arrayContaining([
       document.querySelector('[data-chromatic-layer="hero-overlap"]'),
-      document.querySelector('[data-chromatic-layer="intro-gradient"]'),
-      document.querySelector('[data-chromatic-layer="cream"]'),
+      document.querySelector('[data-chromatic-layer="slate"]'),
       document.querySelector('.home-atmosphere'),
       document.querySelector('[data-introduction-copy]'),
     ]));
