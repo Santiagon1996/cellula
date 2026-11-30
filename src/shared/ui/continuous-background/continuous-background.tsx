@@ -93,9 +93,16 @@ export function ContinuousBackground() {
         // Retire Slate over the measured closing-to-heading journey. Keep its
         // opaque edge behind the closing lines until they leave the viewport.
         // Only this decorative layer is masked; editorial content is untouched.
-        const transitionStart = Math.max(heroBottom, copyBottom - viewport * 0.16);
+        // On compact viewports, use the journey below the fully revealed
+        // closing instead of compressing the whole mask into its final exit.
+        // The reading guard still keeps every visible line over opaque Slate.
+        const compact = window.innerWidth < 768;
+        const transitionStart = Math.max(heroBottom, copyBottom - viewport * (compact ? 0.78 : 0.16));
         const transitionEnd = Math.max(transitionStart + 1, copyBottom + viewport * 0.02, headingTop - viewport * 0.2);
         const feather = viewport * 0.48;
+        // A 48vh reading tail cannot clear a compact heading gap. Limit only
+        // that guard tail; the travelling mask retains its broad 48vh edge.
+        const readingFeather = compact ? Math.min(feather, Math.max(1, transitionEnd - copyBottom)) : feather;
         const opacityStart = Math.min(transitionEnd, Math.max(transitionStart, copyBottom + viewport * 0.02));
         // The old underlay can already enter the last pixels of a tall Hero.
         // Preserve that T1 contribution, then retire it before the T2 mask starts.
@@ -168,7 +175,7 @@ export function ContinuousBackground() {
           '--chromatic-transition-start': `${viewport - (viewport + feather) * transitionProgress}px`,
           '--chromatic-transition-end': `${(viewport + feather) * (1 - transitionProgress)}px`,
           '--chromatic-reading-bottom': `${copyBottom - window.scrollY}px`,
-          '--chromatic-reading-feather': `${feather}px`,
+          '--chromatic-reading-feather': `${readingFeather}px`,
         });
         gsap.set(gradient, {
           opacity: 1 - Math.min(1, Math.max(0, (window.scrollY - heroBottom) / Math.max(1, underlayEnd - heroBottom))),

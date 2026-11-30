@@ -35,6 +35,7 @@ const motion = vi.hoisted(() => ({
 }));
 let originalMatchMedia: PropertyDescriptor | undefined;
 let originalScrollY: PropertyDescriptor | undefined;
+let originalInnerWidth: PropertyDescriptor | undefined;
 
 vi.mock('@gsap/react', () => ({
   useGSAP: (callback: () => (() => void) | undefined) => useLayoutEffect(callback, [callback]),
@@ -110,6 +111,7 @@ function renderBackground(paragraphs = false, identity = false) {
 beforeEach(() => {
   originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
   originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
+  originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn() });
   motion.reduced = false;
   motion.add.mockReset();
@@ -146,9 +148,50 @@ afterEach(() => {
   else Reflect.deleteProperty(window, 'matchMedia');
   if (originalScrollY) Object.defineProperty(window, 'scrollY', originalScrollY);
   else Reflect.deleteProperty(window, 'scrollY');
+  if (originalInnerWidth) Object.defineProperty(window, 'innerWidth', originalInnerWidth);
+  else Reflect.deleteProperty(window, 'innerWidth');
 });
 
 describe('ContinuousBackground', () => {
+  it.each([320, 375, 390, 430])('uses the revealed closing journey at %ipx without changing its reading animation', (width) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    const viewport = window.innerHeight;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = this.matches('[data-introduction-copy]') ? 1100 : this.matches('[data-about-identity] h2') ? 2400 : this.matches('[data-chromatic-intro]') ? 900 : 0;
+      const height = this.matches('.home-hero') ? 900 : this.matches('[data-chromatic-intro]') ? 1500 : this.matches('[data-introduction-copy]') ? 1100 : 0;
+      return { top, bottom: top + height, height, left: 0, right: width, width, x: 0, y: top, toJSON: () => ({}) };
+    });
+    renderBackground(false, true);
+    const slate = document.querySelector('[data-chromatic-layer="slate"]');
+    const timeline = motion.timelines[0]!;
+    const mask = timeline.fromTo.mock.calls.find(([target, , vars]) => target === slate && vars['--chromatic-transition-end'] === '0px')!;
+    const copy = document.querySelector('[data-introduction-copy]');
+    const reveal = timeline.fromTo.mock.calls.find(([target]) => target === copy)!;
+    const textFade = timeline.to.mock.calls.find(([target]) => target === copy)!;
+    const sourceFade = timeline.fromTo.mock.calls.find(([target, , vars]) => target === slate && vars.opacity === 0)!;
+    const start = mask[3] * 2400;
+    const end = (mask[3] + mask[2].duration) * 2400;
+    expect(start).toBeCloseTo(2200 - viewport * .78);
+    expect(start).toBeGreaterThan((reveal[3] + reveal[2].duration) * 2400);
+    expect(textFade[2] * 2400).toBeCloseTo(2200 - viewport * .16);
+    expect(sourceFade[3] * 2400).toBeCloseTo((textFade[2] + textFade[1].duration) * 2400);
+    expect(end).toBeCloseTo(2400 - viewport * .2);
+    const initialized = motion.set.mock.calls.find(([target, vars]) => target === slate && vars['--chromatic-reading-feather'])!;
+    expect(parseFloat(initialized[1]['--chromatic-reading-feather'])).toBeCloseTo(end - 2200);
+    expect(parseFloat(mask[1]['--chromatic-transition-end'])).toBeCloseTo(viewport * 1.48);
+    expect(motion.timelines).toHaveLength(1);
+    expect(motion.triggers).toHaveLength(1);
+
+    // Crossing back to desktop reuses the same controller and approved formula.
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+    motion.addEventListener.mock.calls[0]![1]();
+    const refreshedMask = timeline.fromTo.mock.calls.filter(([target, , vars]) => target === slate && vars['--chromatic-transition-end'] === '0px').at(-1)!;
+    expect(refreshedMask[3] * 2400).toBeCloseTo(2200 - viewport * .16);
+    expect(motion.set).toHaveBeenLastCalledWith(document.querySelector('[data-chromatic-layer="intro-gradient"]'), expect.any(Object));
+    expect(motion.set).toHaveBeenCalledWith(slate, expect.objectContaining({ '--chromatic-reading-feather': `${viewport * .48}px` }));
+    expect(motion.triggers).toHaveLength(1);
+  });
+
   it('withdraws Slate over Cream between the measured closing and heading, preserving the reading interval', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       let top = 0;
