@@ -1,9 +1,7 @@
 import { ArrowIcon } from '@/shared/ui/arrow-icon';
 
 type ExhibitionCardSwapControlsProps = {
-  current: number;
   total: number;
-  title: string;
   deckId: string;
   detailId: string;
   details: boolean;
@@ -13,9 +11,7 @@ type ExhibitionCardSwapControlsProps = {
 };
 
 export function ExhibitionCardSwapControls({
-  current,
   total,
-  title,
   deckId,
   detailId,
   details,
@@ -25,12 +21,6 @@ export function ExhibitionCardSwapControls({
 }: ExhibitionCardSwapControlsProps) {
   return (
     <footer className="exhibition-card-swap__controls font-mono font-normal">
-      <div className="exhibition-card-swap__position">
-        <span className="exhibition-card-swap__counter" aria-hidden="true">
-          {String(current + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-        </span>
-        <p className="exhibition-card-swap__active-title">{title}</p>
-      </div>
       <div className="exhibition-card-swap__actions">
         <button
           type="button"

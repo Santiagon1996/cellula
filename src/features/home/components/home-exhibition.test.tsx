@@ -1,7 +1,8 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { demoArtworks } from '@/features/exhibitions/data/demo-artworks';
+import { haloArtworks } from '@/features/exhibitions/data/halo-artworks';
 import { exhibitionCopy } from '@/features/exhibitions/data/exhibition-copy';
+import { homeCopy } from '../data/home-copy';
 import { HomeLanding } from './home-landing';
 
 vi.mock('@/features/about', () => ({ AboutSection: () => <section id="que-es-celula" /> }));
@@ -16,20 +17,25 @@ describe('Exhibition CardSwap in Home', () => {
     const container = document.createElement('div');
     container.innerHTML = renderToString(<HomeLanding />);
     const section = container.querySelector('#exposiciones')!;
-    expect(section.querySelector('#home-featured-title')?.tagName).toBe('H2');
-    expect(section.querySelector('#home-featured-title')?.textContent).toBe(exhibitionCopy.title);
+    expect(section).toHaveAttribute('aria-labelledby', 'home-featured-title');
+    expect(section.querySelector('.home-featured__eyebrow')).toHaveTextContent(homeCopy.exhibitionsLabel);
+    expect(section.querySelector('h2#home-featured-title')).toHaveTextContent(exhibitionCopy.title);
+    expect(section.querySelector('.home-featured__description')).toHaveTextContent(exhibitionCopy.description);
+    expect(section.querySelector('.home-featured__notice')).toBeNull();
+    expect(section).not.toHaveTextContent('Selección de demostración');
     expect(section.querySelector('.exhibition-slider')).toBeNull();
 
     const deck = section.querySelector('.exhibition-card-swap')!;
     const cards = [...deck.querySelectorAll<HTMLElement>('.exhibition-artwork-card')];
-    expect(cards.map((card) => card.dataset.artworkId)).toEqual(demoArtworks.map((artwork) => artwork.id));
-    expect(deck).toHaveAttribute('data-active-id', demoArtworks[0].id);
+    expect(cards.map((card) => card.dataset.artworkId)).toEqual(haloArtworks.map((artwork) => artwork.id));
+    expect(cards).toHaveLength(4);
+    expect(deck).toHaveAttribute('data-active-id', haloArtworks[0].id);
     expect(cards.filter((card) => card.dataset.active === 'true')).toEqual([cards[0]]);
     for (const [index, card] of cards.entries()) {
       const title = card.querySelector('.exhibition-artwork-card__title')!;
       expect(title.tagName).toBe('H3');
-      expect(title.textContent).toBe(demoArtworks[index].title);
-      expect(card.querySelector('img')).toHaveAttribute('alt', demoArtworks[index].alt);
+      expect(title.textContent).toBe(haloArtworks[index].title);
+      expect(card.querySelector('img')).toHaveAttribute('alt', haloArtworks[index].alt);
     }
 
     const controls = [...deck.querySelectorAll('button')];

@@ -1,7 +1,7 @@
 import { AboutSection } from '@/features/about';
 import { ExhibitionCardSwap } from '@/features/exhibitions';
 import { ExhibitionFeatured } from '@/features/exhibitions/components/exhibition-featured';
-import { demoArtworks } from '@/features/exhibitions/data/demo-artworks';
+import { haloArtworks } from '@/features/exhibitions/data/halo-artworks';
 import { exhibitionCopy } from '@/features/exhibitions/data/exhibition-copy';
 import { ArrowIcon } from '@/shared/ui/arrow-icon';
 import { ContinuousBackground } from '@/shared/ui/continuous-background/continuous-background';
@@ -32,8 +32,7 @@ export function HomeLanding() {
             <p className="home-featured__eyebrow font-mono font-normal">{homeCopy.exhibitionsLabel}</p>
             <h2 id="home-featured-title">{exhibitionCopy.title}</h2>
             <p className="home-featured__description">{exhibitionCopy.description}</p>
-            <p className="home-featured__notice">{exhibitionCopy.demoLabel}</p>
-            <ExhibitionCardSwap artworks={demoArtworks} headingLevel={3} />
+            <ExhibitionCardSwap artworks={haloArtworks} headingLevel={3} />
           </div>
         </section>
         <LaboratorySection />

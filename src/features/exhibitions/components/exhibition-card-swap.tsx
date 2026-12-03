@@ -38,14 +38,14 @@ export function ExhibitionCardSwap({ artworks, headingLevel = 2 }: ExhibitionCar
       data-active-id={artwork.id}
       data-details={details}
     >
-      <p id={`${id}-instructions`} className="exhibition-card-swap__hint font-mono font-normal">
-        Arrastra o desliza para explorar. Usa las flechas para cambiar de obra y «Ver ficha» para descubrirla.
+      <p id={`${id}-instructions`} className="exhibition-card-swap__status">
+        Desliza horizontalmente o utiliza las teclas de flecha para explorar. Los controles de navegación e información también están disponibles para lectores de pantalla y al recibir foco de teclado.
       </p>
       <div className="exhibition-card-swap__stage">
         <CardSwap
           ref={deckRef}
           id={deckId}
-          ariaLabel="Galería de obras; usa las flechas para navegar"
+          ariaLabel="Galería de obras; usa las teclas de flecha para navegar"
           ariaDescribedBy={`${id}-instructions`}
           className="exhibition-card-swap__deck"
           width={460}
@@ -85,9 +85,7 @@ export function ExhibitionCardSwap({ artworks, headingLevel = 2 }: ExhibitionCar
         </CardSwap>
       </div>
       <ExhibitionCardSwapControls
-        current={current}
         total={artworks.length}
-        title={artwork.title}
         deckId={deckId}
         detailId={detailId(artwork.id)}
         details={details}

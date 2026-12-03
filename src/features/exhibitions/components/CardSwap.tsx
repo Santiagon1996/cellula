@@ -945,7 +945,7 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
           const aim = { x: offset.x + velocity.x * 0.12, y: offset.y + velocity.y * 0.12 };
           const length = Math.hypot(aim.x, aim.y) || 1;
           card.phase = 'rest';
-          shift(1, {
+          shift(event.pointerType === 'touch' && offset.x > 0 ? -1 : 1, {
             dir: { x: aim.x / length, y: aim.y / length },
             tilt: card.r,
             velocity

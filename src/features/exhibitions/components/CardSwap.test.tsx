@@ -281,7 +281,7 @@ describe('the real React Bits CardSwap engine', () => {
     pointer(root, 'pointermove', 300, 100, 1, 'touch');
     pointer(root, 'pointerup', 300, 100, 1, 'touch');
     settle();
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(1);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(2);
   });
 
   it('preserves native vertical touch scrolling and accepts a horizontal swipe', () => {
@@ -297,7 +297,23 @@ describe('the real React Bits CardSwap engine', () => {
     pointer(root, 'pointermove', 300, 110, 1, 'touch');
     pointer(root, 'pointerup', 300, 110, 1, 'touch');
     settle();
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(1);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it.each([false, true])('navigates forward and backward by horizontal touch swipe with reduced motion %s', (reduced) => {
+    setReducedMotion(reduced);
+    const { root, slots, onChange } = deck();
+    pointer(slots[0], 'pointerdown', 300, 100, 1, 'touch');
+    pointer(root, 'pointermove', 100, 100, 1, 'touch');
+    pointer(root, 'pointerup', 100, 100, 1, 'touch');
+    settle();
+    expect(onChange).toHaveBeenLastCalledWith(1);
+    pointer(slots[1], 'pointerdown', 100, 100, 1, 'touch');
+    pointer(root, 'pointermove', 300, 100, 1, 'touch');
+    pointer(root, 'pointerup', 300, 100, 1, 'touch');
+    settle();
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a single card static for drag and both navigation directions', () => {

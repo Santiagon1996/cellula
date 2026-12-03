@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoArtworks } from '../data/demo-artworks';
+import { haloArtworks } from '../data/halo-artworks';
 import { ExhibitionCardSwap } from './exhibition-card-swap';
 
 function installBrowser() {
@@ -21,6 +22,26 @@ const cards = () => [...document.querySelectorAll<HTMLElement>('.exhibition-artw
 const active = () => cards().find(card => card.dataset.active === 'true');
 
 describe('ExhibitionCardSwap integration with the real React Bits engine', () => {
+  it('renders the four real Halo images with a single control group and no visible demo chrome', () => {
+    render(<ExhibitionCardSwap artworks={haloArtworks} />);
+    expect(cards()).toHaveLength(4);
+    expect(document.querySelectorAll('.exhibition-card-swap__controls')).toHaveLength(1);
+    expect(document.querySelectorAll('button')).toHaveLength(3);
+    expect(document.querySelector('.exhibition-card-swap__counter, .exhibition-card-swap__active-title, .exhibition-card-swap__hint')).toBeNull();
+    for (const [index, artwork] of haloArtworks.entries()) {
+      expect(cards()[index].querySelector('img')?.getAttribute('srcset')).toContain(encodeURIComponent(artwork.src));
+    }
+    const deck = document.querySelector<HTMLElement>('.exhibition-card-swap__deck')!;
+    act(() => deck.focus());
+    fireEvent.keyDown(deck, { key: 'ArrowRight' });
+    expect(active()).toHaveAttribute('data-artwork-id', haloArtworks[1].id);
+    fireEvent.keyDown(deck, { key: 'ArrowLeft' });
+    expect(active()).toHaveAttribute('data-artwork-id', haloArtworks[0].id);
+    const information = screen.getByRole('button', { name: 'Mostrar información de la obra' });
+    fireEvent.click(information);
+    expect(document.getElementById(information.getAttribute('aria-controls')!)).toHaveTextContent('Información editorial pendiente');
+  });
+
   it('keeps each existing artwork image associated with its own complete editorial content', () => {
     render(<ExhibitionCardSwap artworks={demoArtworks} />);
     expect(cards()).toHaveLength(demoArtworks.length);
@@ -87,7 +108,7 @@ describe('ExhibitionCardSwap integration with the real React Bits engine', () =>
       fireEvent(target, event);
     }
     fireEvent.click(first);
-    expect(active()).toHaveAttribute('data-artwork-id', demoArtworks[1].id);
+    expect(active()).toHaveAttribute('data-artwork-id', demoArtworks.at(-1)!.id);
     expect(cards().every(card => card.dataset.details === 'false')).toBe(true);
   });
 
