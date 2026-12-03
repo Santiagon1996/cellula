@@ -89,12 +89,16 @@ vi.mock('gsap', () => ({
   },
 }));
 
-function renderBackground(paragraphs = false, identity = false) {
+function renderBackground(paragraphs = false, identity = false, photographic = false) {
   return render(
     <>
       <section className="home-hero">
         <div className="home-atmosphere" />
       </section>
+      {photographic && <header data-chromatic-photograph>
+        <div data-chromatic-media><div data-chromatic-blurred /></div>
+        <div data-chromatic-origin />
+      </header>}
       <ContinuousBackground />
       <section data-about-section data-chromatic-flow>
         <div data-chromatic-intro>
@@ -153,6 +157,53 @@ afterEach(() => {
 });
 
 describe('ContinuousBackground', () => {
+  it('uses the same timeline, source mask and scroll progress for T1 and photographic entry/exit', () => {
+    let photoHeight = 1000;
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = this.matches('[data-chromatic-photograph]') ? 6000 : this.matches('[data-about-identity] h2') ? 2700 : this.matches('[data-introduction-copy]') ? 1100 : this.matches('[data-chromatic-intro]') ? 900 : 0;
+      const height = this.matches('[data-chromatic-photograph]') ? photoHeight : this.matches('.home-hero') ? 900 : this.matches('[data-chromatic-intro]') ? 1600 : this.matches('[data-introduction-copy]') ? 1100 : 0;
+      return { top: top - window.scrollY, bottom: top + height - window.scrollY, height, left: 0, right: 390, width: 390, x: 0, y: top - window.scrollY, toJSON: () => ({}) };
+    });
+    const { unmount } = renderBackground(false, true, true);
+    const photo = document.querySelector('[data-chromatic-photograph]')!;
+    const origin = photo.querySelector('[data-chromatic-origin]');
+    const photographMedia = photo.querySelector('[data-chromatic-media]');
+    const blurred = photo.querySelector('[data-chromatic-blurred]');
+    expect(photo).toHaveAttribute('data-chromatic-photograph-ready', 'true');
+    expect(motion.timelines).toHaveLength(1);
+    expect(motion.triggers).toHaveLength(1);
+    const timeline = motion.timelines[0]!;
+    expect(motion.triggers[0].options.endTrigger).toBe(photo);
+    const mask = (target: Element | null) => timeline.fromTo.mock.calls.find(([element, , vars]) => element === target && vars['--chromatic-edge-fade'] === '48%')!;
+    const homeMask = mask(document.querySelector('.home-atmosphere'));
+    expect((homeMask[3] + homeMask[2].duration) * 7000).toBeCloseTo(900);
+    const entry = mask(origin), exit = mask(photographMedia);
+    expect(entry[3] * 7000).toBeCloseTo(6000 - window.innerHeight);
+    expect((entry[3] + entry[2].duration) * 7000).toBeCloseTo(6000 - window.innerHeight * .1);
+    expect(exit[3] * 7000).toBeCloseTo(Math.max(6000, 7000 - window.innerHeight * 1.1));
+    expect(entry[2].ease).toBe(homeMask[2].ease);
+    expect(exit[2].ease).toBe(homeMask[2].ease);
+    const destination = timeline.fromTo.mock.calls.find(([target, , vars]) => target === document.querySelector('[data-chromatic-layer="slate"]') && vars.opacity === 1)!;
+    expect((destination[3] + destination[2].duration) * 7000).toBeCloseTo(7000 - window.innerHeight);
+    expect(timeline.fromTo).toHaveBeenCalledWith(blurred, { opacity: 1 }, expect.objectContaining({ opacity: 0 }), expect.any(Number));
+    expect(timeline.to).toHaveBeenCalledWith(blurred, expect.objectContaining({ opacity: 1 }), expect.any(Number));
+    for (const y of [6400, 5444]) {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+      motion.triggers[0].options.onUpdate({ progress: 0 });
+      expect(timeline.progress).toHaveBeenLastCalledWith(y / 7000);
+    }
+    photoHeight = 1400;
+    motion.addEventListener.mock.calls[0][1]();
+    const updatedExit = timeline.fromTo.mock.calls.filter(([target, , vars]) => target === photographMedia && vars['--chromatic-edge-fade']).at(-1)!;
+    expect(updatedExit[3] * 7400).toBeCloseTo(7400 - window.innerHeight * 1.1);
+    expect(motion.timelines).toHaveLength(1);
+    expect(motion.triggers).toHaveLength(1);
+    unmount();
+    expect(photo).not.toHaveAttribute('data-chromatic-photograph-ready');
+    expect(motion.triggers[0].kill).toHaveBeenCalledOnce();
+    expect(motion.removeEventListener).toHaveBeenCalledWith('refreshInit', expect.any(Function));
+  });
   it.each([320, 375, 390, 430])('uses the revealed closing journey at %ipx without changing its reading animation', (width) => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     const viewport = window.innerHeight;

@@ -8,6 +8,9 @@ import { demoLaboratories } from '../data/laboratories';
 import { LaboratoryImageWheel } from './laboratory-image-wheel';
 import { LaboratorySection } from './laboratory-section';
 
+// These tests own the wheel's GSAP clock; T4's independent scroll effects are browser-tested.
+vi.mock('@gsap/react', () => ({ useGSAP: () => {} }));
+
 const env = vi.hoisted(() => ({ desktop: true, reduced: false, clock: 0,
   frames: new Map<number, FrameRequestCallback>(), frameId: 0, resizeDisconnect: vi.fn(), intersectionDisconnect: vi.fn(),
   intersection: undefined as undefined | ((entries: Array<{ isIntersecting: boolean }>) => void) }));
@@ -75,14 +78,16 @@ describe('Laboratory production image wheel', () => {
     expect(screen.getByText('Los estudios del laboratorio estarán disponibles pronto.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Imagen siguiente' })).toBeNull();
     rerender(<LaboratorySection laboratories={[{ ...demoLaboratories[0], gallery: [] }]} />);
-    expect(screen.getAllByRole('img')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-image-wheel] img')).toHaveLength(1);
+    expect(screen.getAllByRole('img')).toHaveLength(2); // One artwork plus the T4 cover.
     expect(screen.getByRole('button', { name: 'Imagen siguiente' })).toBeDisabled();
     pointer(viewport(), 'pointermove');
     expect(requestAnimationFrame).not.toHaveBeenCalled();
   });
   it('server renders real collection views and a static no-JS fallback without duplicate accessible images or a canvas', () => {
     const host = document.createElement('div'); host.innerHTML = renderToString(<LaboratorySection laboratories={demoLaboratories} />);
-    expect(host.querySelectorAll('img')).toHaveLength(8);
+    expect(host.querySelectorAll('[data-image-wheel] img')).toHaveLength(8);
+    expect(host.querySelectorAll('img')).toHaveLength(10); // Wheel + sharp/decorative cover layers.
     expect(host.querySelectorAll('[data-wheel-card]')).toHaveLength(8);
     expect(host.querySelector('noscript')).toHaveTextContent('Colección estática');
     expect(host.querySelector('canvas, [role="dialog"]')).toBeNull();
@@ -153,10 +158,10 @@ describe('Laboratory production image wheel', () => {
   it('hydrates without replacing server images or recoverable errors', async () => {
     const host = document.createElement('div'); document.body.append(host);
     host.innerHTML = renderToString(<LaboratorySection laboratories={demoLaboratories} />);
-    const image = host.querySelector('img'), onRecoverableError = vi.fn(); let root: ReturnType<typeof hydrateRoot> | undefined;
+    const image = host.querySelector('[data-image-wheel] img'), onRecoverableError = vi.fn(); let root: ReturnType<typeof hydrateRoot> | undefined;
     try {
       await act(async () => { root = hydrateRoot(host, <LaboratorySection laboratories={demoLaboratories} />, { onRecoverableError }); });
-      expect(host.querySelector('img')).toBe(image); expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-image-wheel] img')).toBe(image); expect(onRecoverableError).not.toHaveBeenCalled();
     } finally { await act(async () => root?.unmount()); host.remove(); }
   });
   it('does not duplicate listeners or leave a RAF alive across StrictMode remounts', () => {

@@ -85,3 +85,37 @@ los siete tamaños acordados y el ciclo completo de apertura/cierre en la landin
 Las fórmulas circulares proceden de la adaptación previa de React Bits:
 https://reactbits.dev/components/circular-carousel . Se conserva su atribución
 y [licencia](REACT-BITS-LICENSE.md), sin instalar un paquete adicional.
+
+## T4 — portada: entrada y salida (etapa 1 pendiente de aprobación)
+
+La fotografía corresponde al nodo `3:54` de Figma
+`V3UGthHJsw1LG4rQKLLrO2` (CEL-LULA-WEB), también repetido como `15:30`.
+La escena interior con camisa de rayas sustituye a la obra de artista usada en el
+estudio anterior. Fuente local: `public/laboratory/laboratory-interior.png`,
+486 × 860 px. Conviene obtener un original de mayor resolución para desktop.
+`laboratory-interior-blurred.webp` es una variante preprocesada con el mismo crop.
+La portada usa Acid Grotesk, LABORA / TORIO, sin subtítulo, CTA ni controles.
+La autorización de publicación del recurso sigue pendiente.
+
+`ContinuousBackground` coordina la portada con su misma timeline pausada,
+función de progreso, trigger y ciclo de refresh/cleanup. `retireSurface` es el
+mecanismo T1 de máscara `--chromatic-edge-fade` (0 → 48 %) y opacidad, reutilizado
+por Home, la superficie Cream de entrada y la fotografía de salida. T1 conserva
+sus posiciones geométricas y curvas; el rango normalizado se amplía hasta la
+portada cuando existen sus referencias DOM. La capa Slate existente se reutiliza.
+No se añaden capas fijas, timelines, hooks ni triggers de portada independientes.
+
+Laboratory conserva el contenido y las dos imágenes. El contrato DOM utiliza
+`data-chromatic-photograph`, `data-chromatic-origin`, `data-chromatic-media` y
+`data-chromatic-blurred`. El velo Cream es una superficie decorativa de origen
+controlada por Shared, como la superficie HomeAtmosphere de T1; no intercepta
+interacciones ni cubre el texto. El crossfade nítida/desenfocada reproduce el
+tratamiento de ExhibitionFeatured, sincronizado en la misma timeline compartida.
+La máscara del borde actúa sobre la superficie fotográfica, sin filtros por frame.
+
+Sin JavaScript o con reduced motion: imagen nítida y fondo estático legible.
+La rueda y su detalle mantienen datos, geometría, velocidades e interacción.
+El bloque provisional «Qué hacemos», su efecto y sus datos de la intervención
+anterior se conservan; no se desarrolla todavía Slate → Pink ni el copy definitivo.
+Las fotos anteriores de Wet meadow se conservan sin consumidores para no eliminar
+trabajo pendiente; no son la portada de Laboratory. El ZIP original no se modifica.

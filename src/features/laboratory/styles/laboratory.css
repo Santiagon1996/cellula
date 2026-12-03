@@ -1,9 +1,13 @@
 .laboratory-section {
-  padding: 7rem 0 5rem;
-  background: var(--color-cream);
-  color: var(--color-black);
+  --laboratory-wheel-background: var(--color-slate);
+  --laboratory-wheel-ink: var(--color-cream);
+  --laboratory-wheel-focus: var(--color-cream);
+  padding: 0 0 5rem;
+  background: var(--color-slate);
+  color: var(--color-cream);
   scroll-margin-top: 0;
 }
+.laboratory-section__archive { padding-top: clamp(4rem, 8svh, 8rem); }
 .laboratory-section__header,
 .laboratory-section__statement {
   width: min(90rem, calc(100% - 2 * clamp(1.25rem, 5vw, 5rem)));
@@ -15,7 +19,7 @@
   align-items: end;
   gap: 4rem;
   padding-block: 1.5rem 2.5rem;
-  border-top: 1px solid var(--color-black);
+  border-top: 1px solid currentColor;
 }
 .laboratory-section__eyebrow { margin: 0 0 1rem; font-size: .7rem; line-height: 1.5; }
 .laboratory-section__header h2 {
@@ -36,7 +40,7 @@
   align-items: end;
   gap: 1rem 3rem;
   padding-top: 2rem;
-  border-top: 1px solid var(--color-black);
+  border-top: 1px solid currentColor;
 }
 .laboratory-section__mark { grid-column: 1 / -1; display: block; width: 2rem; height: 3px; margin: 0 0 .5rem; background: var(--color-green-electric); }
 .laboratory-section__statement h3 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1.12; }
@@ -51,4 +55,92 @@
 }
 @media (max-width: 767px) {
   .laboratory-section__statement { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* T4 owns these surfaces locally; no shared background or earlier trigger is changed. */
+.laboratory-journey__cover {
+  position: relative;
+  isolation: isolate;
+  min-height: 44rem;
+  height: 112svh;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, var(--color-cream) 0%, var(--color-slate) 85%);
+}
+.laboratory-journey__photograph {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  mask-image: linear-gradient(180deg, transparent, #000 24%, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 24%, #000 70%, transparent);
+}
+.laboratory-journey__image { object-fit: cover; object-position: 50% 45%; }
+/* Precomposed blur dissolves by opacity; the sharp image is the default fallback. */
+.laboratory-journey__blurred { opacity: 0; }
+.laboratory-journey__cover-type { position: relative; z-index: 1; width: 100%; text-align: center; padding-inline: 1rem; }
+.laboratory-journey__cover-type > p { font-size: .65rem; letter-spacing: .12em; margin: 0 0 1.5rem; }
+.laboratory-journey__cover h2 {
+  margin: 0;
+  font-family: var(--font-acid);
+  font-size: clamp(4rem, 22.4vw, 13rem);
+  font-weight: 700;
+  line-height: .822;
+  letter-spacing: -.05em;
+  text-shadow: 0 2px 18px var(--color-black);
+}
+.laboratory-journey__cover h2 span { display: block; }
+.laboratory-journey__credit {
+  position: absolute;
+  inset: auto 1.25rem 7svh;
+  margin: 0;
+  text-align: center;
+  font-size: .65rem;
+  line-height: 1.8;
+}
+.laboratory-journey__practice {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  min-height: 180svh;
+  background: linear-gradient(180deg, var(--color-slate) 0%, var(--color-slate) 32%, var(--color-pink) 58%, var(--color-pink) 80%, var(--color-slate) 100%);
+}
+.laboratory-journey__bloom {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 30% 63%, var(--color-pink) 0%, transparent 58%);
+  mask-image: linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent);
+}
+.laboratory-journey__practice h2 {
+  width: min(90%, 70rem);
+  align-self: center;
+  margin: 0 auto;
+  font-family: var(--font-acid);
+  font-weight: 500;
+  font-size: clamp(4rem, 13vw, 11rem);
+  line-height: .9;
+  letter-spacing: -.055em;
+  text-align: center;
+}
+.laboratory-journey__copy {
+  width: min(calc(100% - 3rem), 42rem);
+  align-self: center;
+  margin-inline: auto;
+  padding-block: 4rem;
+  color: var(--color-black);
+  font-size: clamp(1rem, 2vw, 1.4rem);
+  line-height: 1.65;
+}
+.laboratory-journey__copy p { margin: 0; }
+.laboratory-journey__copy .laboratory-journey__status { margin-bottom: 1.5rem; font-size: .625rem; letter-spacing: .1em; }
+@media (max-width: 767px) {
+  .laboratory-journey__cover { min-height: 38rem; height: 105svh; }
+  .laboratory-journey__image { object-position: 50% 50%; }
+  .laboratory-journey__cover h2 { font-size: 22.4vw; }
+  .laboratory-journey__cover-type > p { font-size: .55rem; letter-spacing: .08em; }
+  .laboratory-journey__practice { min-height: 160svh; }
+  .laboratory-journey__practice h2 { font-size: 20vw; }
 }

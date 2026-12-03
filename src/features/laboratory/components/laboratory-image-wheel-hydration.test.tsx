@@ -7,6 +7,9 @@ import { demoLaboratories } from '../data/laboratories';
 import { laboratoryViews } from '../data/laboratory-views';
 import { LaboratorySection } from './laboratory-section';
 
+// Hydrate all real markup while keeping T4's independent scroll lifecycle outside the wheel clock.
+vi.mock('@gsap/react', () => ({ useGSAP: () => {} }));
+
 const browserWindow = window, browserDocument = document;
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -35,7 +38,9 @@ async function checkHydration(width: number, reduced: boolean, count: number, st
   expect(media).not.toHaveBeenCalled();
   host.innerHTML = server; document.body.append(host);
   const html = host.innerHTML, nodes = [...host.querySelectorAll('*')], images = [...host.querySelectorAll('img')];
-  expect(images).toHaveLength(laboratoryViews(projects).length);
+  expect(host.querySelectorAll('[data-image-wheel] img')).toHaveLength(laboratoryViews(projects).length);
+  expect(images).toHaveLength(laboratoryViews(projects).length + 2);
+  expect(host.querySelectorAll('[data-laboratory-cover] img[aria-hidden="true"]')).toHaveLength(1);
   const onRecoverableError = vi.fn(), consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   let root: ReturnType<typeof hydrateRoot> | undefined;
   try {

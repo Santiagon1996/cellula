@@ -36,6 +36,24 @@ describe('LaboratorySection composition', () => {
     expect(screen.getByTestId('wheel')).toHaveAttribute('data-blocked', 'false');
   });
 
+  it('places the photographic cover and provisional practice before the existing archive', () => {
+    const { container } = render(<LaboratorySection />);
+    const section = container.querySelector('#laboratorio')!;
+    expect(section).toHaveAttribute('aria-labelledby', 'laboratory-cover-heading');
+    expect(screen.getByRole('heading', { name: 'LABORATORIO' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'QUÉ HACEMOS' })).toBeInTheDocument();
+    expect(screen.getByText('TEXTO PROVISIONAL')).toBeInTheDocument();
+    const cover = section.querySelector('[data-laboratory-cover]')!;
+    const practice = section.querySelector('[data-laboratory-practice]')!;
+    const archive = section.querySelector('.laboratory-section__archive')!;
+    expect(cover.compareDocumentPosition(practice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(practice.compareDocumentPosition(archive) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cover.querySelector('img:not([aria-hidden])')).toHaveAttribute('alt',
+      'Una persona con camisa de rayas trabajando en un interior cálido.');
+    expect(cover.querySelector('img[aria-hidden]')).toHaveAttribute('alt', '');
+    expect(archive).toContainElement(screen.getByTestId('wheel'));
+  });
+
   it('keeps one selection and blocks the wheel until the detail finishes closing', () => {
     render(<LaboratorySection />);
     fireEvent.click(screen.getByRole('button', { name: demoLaboratories[1].title }));

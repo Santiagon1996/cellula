@@ -33,20 +33,40 @@
 
 .continuous-background__composition { isolation: isolate; }
 
-.home-atmosphere {
+.home-atmosphere,
+[data-chromatic-photograph-ready='true'] [data-chromatic-origin],
+[data-chromatic-photograph-ready='true'] [data-chromatic-media] {
   --chromatic-edge-fade: 0%;
   -webkit-mask-image: linear-gradient(
     180deg,
-    #000 0%,
+    transparent 0%,
+    #000 var(--chromatic-leading-feather, 0%),
     #000 calc(100% - var(--chromatic-edge-fade)),
     transparent 100%
   );
   mask-image: linear-gradient(
     180deg,
-    #000 0%,
+    transparent 0%,
+    #000 var(--chromatic-leading-feather, 0%),
     #000 calc(100% - var(--chromatic-edge-fade)),
     transparent 100%
   );
+}
+
+/* T4's content stays in its feature. The same source mask above is owned by
+   this controller, just as HomeAtmosphere is owned by Home but masked here. */
+[data-chromatic-origin] { display: none; }
+.continuous-background[data-chromatic-motion='true'] ~ main [data-chromatic-photo-host]:has([data-chromatic-photograph-ready='true']),
+.continuous-background[data-chromatic-motion='true'] ~ main [data-chromatic-photograph-ready='true'] {
+  background: transparent;
+}
+[data-chromatic-photograph-ready='true'] [data-chromatic-origin] {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--color-cream);
 }
 
 .continuous-background__layer--slate {
