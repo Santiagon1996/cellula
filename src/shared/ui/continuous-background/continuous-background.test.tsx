@@ -1,7 +1,8 @@
-import { useLayoutEffect } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContinuousBackground } from './continuous-background';
+import { ExhibitionFeatured } from '@/features/exhibitions/components/exhibition-featured';
 
 type TriggerOptions = {
   id: string;
@@ -112,6 +113,21 @@ function renderBackground(paragraphs = false, identity = false, photographic = f
   );
 }
 
+function renderBothCovers(strict = false) {
+  const content = <>
+    <section className="home-hero"><div className="home-atmosphere" /></section>
+    <ContinuousBackground />
+    <section data-chromatic-intro><p data-introduction-copy>Introduction</p></section>
+    <section data-about-identity><h2>About</h2></section>
+    <ExhibitionFeatured />
+    <header data-laboratory-cover data-chromatic-photograph>
+      <div data-chromatic-media><div data-chromatic-blurred /></div>
+      <div data-chromatic-origin />
+    </header>
+  </>;
+  return render(strict ? <StrictMode>{content}</StrictMode> : content);
+}
+
 beforeEach(() => {
   originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
   originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
@@ -157,6 +173,77 @@ afterEach(() => {
 });
 
 describe('ContinuousBackground', () => {
+  it('shares focus, masks and one progress owner across Cream Featured and the unchanged Slate Laboratory', () => {
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = this.matches('[data-featured-exhibition]') ? 3000 : this.matches('[data-laboratory-cover]') ? 6000 : this.matches('[data-about-identity] h2') ? 2700 : this.matches('[data-introduction-copy]') ? 1100 : this.matches('[data-chromatic-intro]') ? 900 : 0;
+      const height = this.matches('[data-featured-exhibition]') ? 1400 : this.matches('[data-laboratory-cover]') ? 1000 : this.matches('.home-hero') ? 900 : this.matches('[data-chromatic-intro]') ? 1600 : this.matches('[data-introduction-copy]') ? 1100 : 0;
+      return { top: top - window.scrollY, bottom: top + height - window.scrollY, height, left: 0, right: 390, width: 390, x: 0, y: top - window.scrollY, toJSON: () => ({}) };
+    });
+    const { unmount } = renderBothCovers();
+    const featured = document.querySelector('[data-featured-exhibition]')!;
+    const laboratory = document.querySelector('[data-laboratory-cover]')!;
+    expect(motion.timelines).toHaveLength(1);
+    expect(motion.triggers).toHaveLength(1);
+    expect(motion.triggers[0].options.endTrigger).toBe(laboratory);
+    expect(featured).toHaveAttribute('data-chromatic-photograph-ready', 'true');
+    expect(laboratory).toHaveAttribute('data-chromatic-photograph-ready', 'true');
+    const timeline = motion.timelines[0], viewport = window.innerHeight;
+    const mask = (target: Element | null) => timeline.fromTo.mock.calls.find(([element, , vars]) => element === target && vars['--chromatic-edge-fade'] === '48%')!;
+    const featuredMask = mask(featured.querySelector('[data-chromatic-media]'));
+    const laboratoryMask = mask(laboratory.querySelector('[data-chromatic-media]'));
+    expect(featuredMask[2].ease).toBe(laboratoryMask[2].ease);
+    expect(featuredMask[3] * 7000).toBeCloseTo(Math.max(3000, 4400 - viewport * 1.1));
+    expect(laboratoryMask[3] * 7000).toBeCloseTo(Math.max(6000, 7000 - viewport * 1.1));
+    const entry = mask(featured.querySelector('[data-chromatic-origin]'));
+    expect(entry[3] * 7000).toBeCloseTo(3000 - viewport);
+    const blurred = featured.querySelector('[data-featured-blurred]');
+    const focus = timeline.fromTo.mock.calls.find(([target, , vars]) => target === blurred && vars.opacity === 0)!;
+    const defocus = timeline.to.mock.calls.find(([target]) => target === blurred)!;
+    expect(focus[3] * 7000).toBeCloseTo(3000 - viewport * .65);
+    expect((focus[3] + focus[2].duration) * 7000).toBeCloseTo(3000);
+    expect(defocus[2] * 7000).toBeCloseTo(4400 - viewport * .8);
+    expect((defocus[2] - focus[3] - focus[2].duration) * 7000).toBeGreaterThan(viewport * .2);
+    const slate = document.querySelector('[data-chromatic-layer="slate"]');
+    const destinations = timeline.fromTo.mock.calls.filter(([target, , vars]) => target === slate && vars.opacity === 1);
+    expect(destinations).toHaveLength(1); // Featured returns to Cream, not Slate.
+    expect(destinations[0][3] * 7000).toBeCloseTo(6000);
+    expect(timeline.fromTo.mock.calls.some(([target]) => target === featured.querySelector('h2'))).toBe(false);
+    expect(timeline.fromTo.mock.calls.some(([target]) => target === featured.querySelector('[data-featured-sharp]'))).toBe(false);
+    for (const y of [3900, 2800]) {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+      motion.triggers[0].options.onUpdate({ progress: 0 });
+      expect(timeline.progress).toHaveBeenLastCalledWith(y / 7000);
+    }
+    motion.addEventListener.mock.calls[0][1]();
+    expect(motion.timelines).toHaveLength(1);
+    expect(motion.triggers).toHaveLength(1);
+    unmount();
+    expect(featured).not.toHaveAttribute('data-chromatic-photograph-ready');
+    expect(laboratory).not.toHaveAttribute('data-chromatic-photograph-ready');
+    expect(timeline.kill).toHaveBeenCalledOnce();
+    expect(motion.triggers[0].kill).toHaveBeenCalledOnce();
+  });
+
+  it('keeps both static covers when reduced motion disables the shared sequence', () => {
+    motion.reduced = true;
+    renderBothCovers();
+    expect(motion.timelines).toHaveLength(0);
+    expect(motion.triggers).toHaveLength(0);
+    expect(document.querySelector('[data-chromatic-photograph-ready]')).toBeNull();
+    expect(document.querySelector('[data-featured-sharp]')).not.toHaveStyle({ opacity: '0' });
+    expect(document.querySelector('[data-featured-exhibition] h2')).toHaveTextContent('NOMBRE DESTACADO DEL MES');
+  });
+
+  it('keeps just one live shared owner across StrictMode remounts of both covers', () => {
+    const { unmount } = renderBothCovers(true);
+    expect(motion.timelines.filter(timeline => !timeline.kill.mock.calls.length)).toHaveLength(1);
+    expect(motion.triggers.filter(trigger => !trigger.kill.mock.calls.length)).toHaveLength(1);
+    unmount();
+    expect(motion.timelines.every(timeline => timeline.kill.mock.calls.length === 1)).toBe(true);
+    expect(motion.triggers.every(trigger => trigger.kill.mock.calls.length === 1)).toBe(true);
+    expect(motion.removeEventListener).toHaveBeenCalledTimes(motion.addEventListener.mock.calls.length);
+  });
   it('uses the same timeline, source mask and scroll progress for T1 and photographic entry/exit', () => {
     let photoHeight = 1000;
     Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });

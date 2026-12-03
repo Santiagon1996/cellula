@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -56,24 +56,15 @@ describe('Featured Exhibition photographic cover', () => {
     expect(container.querySelectorAll('button, a, canvas')).toHaveLength(0);
   });
 
-  it('uses one reversible scrubbed timeline for the photographic layers without a luminous overlay', () => {
+  it('delegates photographic motion to the shared controller without a competing timeline', () => {
     render(<ExhibitionFeatured />);
-    expect(motion.timelines).toHaveLength(1);
-    expect(motion.timelines[0].config.scrollTrigger).toMatchObject({
-      id: 'exhibition-featured-reveal', trigger: document.querySelector('[data-featured-exhibition]'),
-      start: 'top bottom', end: 'bottom top', scrub: true, invalidateOnRefresh: true,
-    });
-    expect(motion.timelines[0].fromTo.mock.calls.map(call => call[0])).toEqual([
-      document.querySelector('.exhibition-featured__media'), document.querySelector('[data-featured-blurred]'),
-    ]);
-    const blurred = document.querySelector('[data-featured-blurred]');
-    const mediaLayer = document.querySelector('.exhibition-featured__media');
-    expect(motion.timelines[0].fromTo).toHaveBeenCalledWith(blurred, { opacity: 1 }, { opacity: 0, duration: 0.4 }, 0);
-    expect(motion.timelines[0].to.mock.calls).toEqual([
-      [blurred, { opacity: 1, duration: 0.2 }, 0.7],
-      [mediaLayer, { opacity: 0, duration: 0.1 }, 0.9],
-    ]);
-    // No tween controls the sharp base or typography, and focus remains clear from .4 to .7.
+    const cover = document.querySelector('[data-featured-exhibition]')!;
+    expect(cover).toHaveAttribute('data-chromatic-photograph');
+    expect(cover).toHaveAttribute('data-chromatic-destination', 'cream');
+    expect(cover.querySelector('[data-chromatic-origin]')).toHaveAttribute('aria-hidden', 'true');
+    expect(cover.querySelector('[data-chromatic-blurred]')).toBe(cover.querySelector('[data-featured-blurred]'));
+    expect(cover.querySelector('[data-featured-sharp]')?.parentElement).toBe(cover.querySelector('[data-chromatic-media]'));
+    expect(motion.timelines).toHaveLength(0);
     expect(screen.getAllByRole('img')).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'NOMBRE DESTACADO DEL MES', level: 2 })).toBeVisible();
   });
@@ -86,12 +77,13 @@ describe('Featured Exhibition photographic cover', () => {
     expect(screen.getByText(featuredExhibition.coverCaption)).toBeVisible();
   });
 
-  it('releases its own trigger and timeline on unmount', () => {
-    const { unmount } = render(<ExhibitionFeatured />);
-    const timeline = motion.timelines[0];
+  it('mounts and unmounts in StrictMode without introducing another motion owner', () => {
+    const { unmount } = render(<StrictMode><ExhibitionFeatured /></StrictMode>);
+    expect(motion.timelines).toHaveLength(0);
+    expect(motion.cleanups).toHaveLength(0);
     unmount();
-    expect(timeline.scrollTrigger.kill).toHaveBeenCalledOnce();
-    expect(timeline.kill).toHaveBeenCalledOnce();
+    expect(motion.timelines).toHaveLength(0);
+    expect(motion.cleanups).toHaveLength(0);
   });
 
   it('hydrates the server photograph and heading without replacing nodes or recoverable errors', async () => {

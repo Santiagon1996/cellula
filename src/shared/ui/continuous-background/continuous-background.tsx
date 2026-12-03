@@ -15,11 +15,16 @@ export function ContinuousBackground() {
     const intro = document.querySelector<HTMLElement>('[data-chromatic-intro]');
     const copy = intro?.querySelector<HTMLElement>('[data-introduction-copy]');
     const identityHeading = document.querySelector<HTMLElement>('[data-about-identity] h2');
-    const photograph = document.querySelector<HTMLElement>('[data-chromatic-photograph]');
-    const photographOrigin = photograph?.querySelector<HTMLElement>('[data-chromatic-origin]');
-    const photographMedia = photograph?.querySelector<HTMLElement>('[data-chromatic-media]');
-    const photographBlurred = photograph?.querySelector<HTMLElement>('[data-chromatic-blurred]');
-    const hasPhotograph = !!(photograph && photographOrigin && photographMedia && photographBlurred);
+    const photographs = Array.from(document.querySelectorAll<HTMLElement>('[data-chromatic-photograph]')).flatMap(element => {
+      const origin = element.querySelector<HTMLElement>('[data-chromatic-origin]');
+      const media = element.querySelector<HTMLElement>('[data-chromatic-media]');
+      const blurred = element.querySelector<HTMLElement>('[data-chromatic-blurred]');
+      return origin && media && blurred ? [{
+        element, origin, media, blurred,
+        destination: element.dataset.chromaticDestination === 'cream' ? 'cream' : 'slate',
+      }] : [];
+    });
+    const lastPhotograph = photographs.at(-1)?.element;
     const composition = compositionRef.current;
     if (!hero || !atmosphere || !intro || !copy || !composition) return;
     if (typeof window.matchMedia !== 'function') return;
@@ -35,7 +40,7 @@ export function ContinuousBackground() {
       const root = rootRef.current;
       if (!root) return;
       root.dataset.chromaticMotion = 'true';
-      if (hasPhotograph) photograph.dataset.chromaticPhotographReady = 'true';
+      photographs.forEach(({ element }) => { element.dataset.chromaticPhotographReady = 'true'; });
 
       const creamColor = getComputedStyle(document.documentElement).getPropertyValue('--color-cream').trim() || '#ede8e0';
       gsap.set(slate, { opacity: 1 });
@@ -68,10 +73,12 @@ export function ContinuousBackground() {
         const introBottom = introTop + intro.getBoundingClientRect().height;
         const viewport = Math.max(window.innerHeight, 1);
         const headingTop = identityHeading ? identityHeading.getBoundingClientRect().top + window.scrollY : introBottom;
-        const photographBounds = hasPhotograph ? photograph.getBoundingClientRect() : null;
-        const photographTop = photographBounds ? photographBounds.top + window.scrollY : 0;
-        const photographBottom = photographBounds ? photographTop + photographBounds.height : 0;
-        const range = Math.max(headingTop - heroTop, introBottom - heroTop, photographBottom - heroTop, 1);
+        const photographBounds = photographs.map(surface => {
+          const bounds = surface.element.getBoundingClientRect();
+          const top = bounds.top + window.scrollY;
+          return { ...surface, top, bottom: top + bounds.height };
+        });
+        const range = Math.max(headingTop - heroTop, introBottom - heroTop, ...photographBounds.map(({ bottom }) => bottom - heroTop), 1);
         sequenceStart = heroTop;
         sequenceRange = range;
         const at = (pageY: number) => Math.min(1, Math.max(0, (pageY - heroTop) / range));
@@ -182,7 +189,9 @@ export function ContinuousBackground() {
             duration: Math.max(transitionEndAt - opacityStartAt, 0.001), immediateRender: false,
           }, opacityStartAt);
 
-        if (hasPhotograph) {
+        for (const surface of photographBounds) {
+          const { origin: photographOrigin, media: photographMedia, blurred: photographBlurred,
+            top: photographTop, bottom: photographBottom } = surface;
           const entryStart = at(photographTop - viewport);
           const entryEnd = at(photographTop - viewport * 0.1);
           const focusStart = at(photographTop - viewport * 0.65);
@@ -195,25 +204,30 @@ export function ContinuousBackground() {
           timeline
             .set(photographOrigin, { opacity: 1, '--chromatic-edge-fade': '0%' }, 0)
             .set(photographMedia, { opacity: 1, '--chromatic-edge-fade': '0%' }, 0)
-            .set(photographBlurred, { opacity: 1 }, 0)
-            // Reuse the existing Slate layer after its T2 mask has retired.
-            // It is still transparent here: restoring the mask causes no flash.
-            .set(slate, {
-              '--chromatic-transition-start': `${viewport}px`,
-              '--chromatic-transition-end': `${viewport + feather}px`,
-            }, entryStart)
-            .fromTo(slate, { opacity: 0 }, {
-              // Establish the destination underneath the opaque photograph
-              // before its exit, so it matches the following Slate surface.
-              opacity: 1, duration: Math.max(destinationReady - focusEnd, 0.001), immediateRender: false,
-            }, focusEnd)
-            .fromTo(photographMedia, { '--chromatic-leading-feather': '48vh' }, {
-              '--chromatic-leading-feather': '0vh',
-              duration: Math.max(focusEnd - entryStart, 0.001), immediateRender: false,
-            }, entryStart);
+            .set(photographBlurred, { opacity: 1 }, 0);
+          if (surface.destination === 'slate') {
+            timeline
+              // Reuse the existing Slate layer after its T2 mask has retired.
+              // It is still transparent here: restoring the mask causes no flash.
+              .set(slate, {
+                '--chromatic-transition-start': `${viewport}px`,
+                '--chromatic-transition-end': `${viewport + feather}px`,
+              }, entryStart)
+              .fromTo(slate, { opacity: 0 }, {
+                // Establish the destination underneath the opaque photograph
+                // before its exit, so it matches the following Slate surface.
+                opacity: 1, duration: Math.max(destinationReady - focusEnd, 0.001), immediateRender: false,
+              }, focusEnd);
+          }
+          // Cream destinations already have the opaque shared/section surface
+          // underneath. Only Slate destinations need to restore the Slate layer.
+          timeline.fromTo(photographMedia, { '--chromatic-leading-feather': '48vh' }, {
+            '--chromatic-leading-feather': '0vh',
+            duration: Math.max(focusEnd - entryStart, 0.001), immediateRender: false,
+          }, entryStart);
           retireSurface(photographOrigin, entryStart, entryStart, entryEnd, 0);
           retireSurface(photographMedia, exitMaskStart, exitStart, exitEnd, 0);
-          // ExhibitionFeatured's exact focus treatment: crossfade only the
+          // The approved photographic focus treatment: crossfade only the
           // preprocessed blurred image, then bring it back during the exit.
           timeline
             .fromTo(photographBlurred, { opacity: 1 }, {
@@ -237,7 +251,7 @@ export function ContinuousBackground() {
           '--chromatic-transition-start': `${bandStart - window.scrollY}px`,
           '--chromatic-transition-end': `${bandEnd - window.scrollY}px`,
         });
-        if (hasPhotograph && window.scrollY >= photographTop - viewport) {
+        if (photographBounds.some(({ destination, top }) => destination === 'slate' && window.scrollY >= top - viewport)) {
           // Preserve the restored-scroll/resize initialization used above,
           // now with the reused Slate mask fully covering the T4 viewport.
           gsap.set(slate, {
@@ -253,8 +267,8 @@ export function ContinuousBackground() {
         id: 'continuous-background-home-introduction-about',
         trigger: hero,
         start: 'top top',
-        endTrigger: hasPhotograph ? photograph : identityHeading ?? intro,
-        end: hasPhotograph ? 'bottom top' : identityHeading ? 'top top' : 'bottom top',
+        endTrigger: lastPhotograph ?? identityHeading ?? intro,
+        end: lastPhotograph ? 'bottom top' : identityHeading ? 'top top' : 'bottom top',
         invalidateOnRefresh: true,
         // One measured scroll position controls every layer, including reverse scroll.
         // Native scrub is intentionally absent: this paused timeline is driven manually.
@@ -264,7 +278,7 @@ export function ContinuousBackground() {
 
       return () => {
         delete root.dataset.chromaticMotion;
-        if (hasPhotograph) delete photograph.dataset.chromaticPhotographReady;
+        photographs.forEach(({ element }) => { delete element.dataset.chromaticPhotographReady; });
         ScrollTrigger.removeEventListener('refreshInit', rebuildSequence);
         trigger.kill();
         timeline.kill();

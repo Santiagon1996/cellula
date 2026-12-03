@@ -44,7 +44,7 @@
 .exhibition-featured__blurred { opacity: 0; z-index: 1; }
 
 .exhibition-featured__editorial,
-.exhibition-featured__caption { position: relative; text-align: center; }
+.exhibition-featured__caption { position: relative; z-index: 1; text-align: center; }
 .exhibition-featured__editorial { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; }
 .exhibition-featured p { margin: 0; }
 .exhibition-featured__label,
