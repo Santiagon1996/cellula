@@ -65,3 +65,38 @@ describe('True image wheel geometry', () => {
     expect(imageWheelPose(0, 0, geometry).z).toBe(geometry.frontZ);
   });
 });
+
+
+describe('Mobile refinement invariants', () => {
+  it.each([[256, 532], [311, 568], [326, 591], [366, 652]])('centres every frontal view at viewport %s × %s without changing dimensions or depth', (width, height) => {
+    const geometry = imageWheelGeometry(views, width, height, 'vertical');
+    views.forEach((view, index) => {
+      const rotation = -index * geometry.step;
+      const pose = imageWheelPose(index, rotation, geometry);
+      expect(pose.x).toBeCloseTo(0, 10); expect(pose.y).toBeCloseTo(0, 10);
+      expect(pose.z).toBe(24); expect(pose.rotateX).toBeCloseTo(0, 10);
+      const base = Math.min(width * .68, height * .38 * .8);
+      const ratio = view.image.width / view.image.height;
+      const size = [1, .72, .93, .66, 1.08, .8, .9, .7][index];
+      const expectedWidth = Math.max(1, Math.min(base * size, width * .72, (height * .64 - 44) * ratio));
+      expect(geometry.dimensions[index].width).toBe(expectedWidth);
+      expect(geometry.dimensions[index].height).toBe(expectedWidth / ratio + 44);
+      for (const delta of [-.6, -.2, .2, .6]) {
+        const moving = imageWheelPose(index, rotation + delta, geometry);
+        expect(moving.z).toBeCloseTo(24 + geometry.radius * (Math.cos(delta) - 1));
+        expect(moving.x).toBeCloseTo(geometry.dimensions[index].cross * Math.sin(delta) ** 2);
+      }
+    });
+  });
+  it('preserves the original desktop transforms at every index through complete forward and reverse turns', () => {
+    const geometry = imageWheelGeometry(views, 1312, 648, 'horizontal');
+    for (let rotation = -TAU; rotation <= TAU; rotation += .13) views.forEach((_, index) => {
+      const pose = imageWheelPose(index, rotation, geometry), angle = index * geometry.step + rotation;
+      expect(pose.x).toBe(Math.sin(angle) * geometry.radius);
+      expect(pose.y).toBe(geometry.dimensions[index].cross);
+      expect(pose.z).toBe(36 + geometry.radius * (Math.cos(angle) - 1));
+      expect(pose.rotateX).toBe(0);
+      expect(pose.rotateY).toBe(Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle)) + .45) * .82 * 180 / Math.PI);
+    });
+  });
+});

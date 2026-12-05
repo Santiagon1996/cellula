@@ -13,12 +13,11 @@ type Props = { laboratories: readonly Laboratory[]; blocked: boolean; onSelect: 
 export function LaboratoryImageWheel({ laboratories, blocked, onSelect }: Props) {
   const views = useMemo(() => laboratoryViews(laboratories), [laboratories]);
   const [front, setFront] = useState(0);
-  const [exploring, setExploring] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null), sceneRef = useRef<HTMLDivElement>(null);
   const activate = useCallback((index: number, source: HTMLElement, trigger: HTMLElement) => {
     onSelect({ laboratory: views[index].laboratory, source, trigger });
   }, [views, onSelect]);
-  const { move, select } = useImageWheel({ rootRef, sceneRef, views, exploring, blocked,
+  const { move, select, stop } = useImageWheel({ rootRef, sceneRef, views, blocked,
     onFront: setFront, onActivate: activate });
   const id = useId();
   const navigate = (index: number, focus = false) => {
@@ -29,7 +28,7 @@ export function LaboratoryImageWheel({ laboratories, blocked, onSelect }: Props)
   };
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
     const direction: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-    if (event.key === 'Escape') { setExploring(false); return; }
+    if (event.key === 'Escape') { stop(); return; }
     if (event.key in direction || event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
       navigate(event.key === 'Home' ? 0 : event.key === 'End' ? views.length - 1 : front + direction[event.key], true);
@@ -43,14 +42,14 @@ export function LaboratoryImageWheel({ laboratories, blocked, onSelect }: Props)
         <h3>IMÁGENES<br />EN ÓRBITA.</h3>
         <p id={`${id}-hint`} className={styles.hint}>
           <span className={styles.desktopHint}>El cursor hace girar la rueda. El centro es una pausa.</span>
-          <span className={styles.mobileHint}>{exploring ? 'Exploración activa: arrastra arriba o abajo. Sal con el botón, Escape o deslizando por los márgenes.' : 'La página se desplaza con normalidad. Activa «Explorar rueda» para girarla con el dedo.'}</span>
+          <span className={styles.mobileHint}>Arrastra las fotos para girar; desliza por los márgenes para desplazar la página. Usa las flechas del teclado para seleccionar y Enter para abrir.</span>
         </p>
       </header>
       {views.length ? <>
         <div className={styles.frame}>
           <div ref={rootRef} className={styles.clip} role="group" tabIndex={0} id={`${id}-wheel`}
             aria-label="Explorar la rueda de imágenes" aria-describedby={`${id}-hint`} onKeyDown={key}
-            data-wheel-viewport data-exploring={exploring} data-blocked={blocked}>
+            data-wheel-viewport data-blocked={blocked}>
             <div ref={sceneRef} className={styles.scene} data-wheel-scene>
               <ul className={styles.ring} role="list" data-wheel-ring>
                 {views.map((view, index) => (
@@ -75,14 +74,12 @@ export function LaboratoryImageWheel({ laboratories, blocked, onSelect }: Props)
         </div>
         <div className={styles.controls}>
           <p role="status">{String(front + 1).padStart(2, '0')} / {String(views.length).padStart(2, '0')} — {views[front]?.laboratory.title}</p>
-          <button className={styles.explore} type="button" aria-pressed={exploring} aria-controls={`${id}-wheel`}
-            disabled={blocked || views.length < 2} onClick={() => setExploring(value => !value)}>{exploring ? 'Desplazar la página' : 'Explorar rueda'}</button>
           <div className={styles.arrows}>
             <button type="button" aria-label="Imagen anterior" aria-controls={`${id}-wheel`} disabled={blocked || views.length < 2} onClick={() => navigate(front - 1)}>←</button>
             <button type="button" aria-label="Imagen siguiente" aria-controls={`${id}-wheel`} disabled={blocked || views.length < 2} onClick={() => navigate(front + 1)}>→</button>
           </div>
         </div>
-        <p className={styles.note}>Primera pulsación: acercar una vista. Con la vista de frente: abrir el proyecto.</p>
+        <p className={`${styles.note} ${styles.interactionNote}`}>Primera pulsación: acercar una vista. Con la vista de frente: abrir el proyecto.</p>
         <noscript><p className={styles.note}>Colección estática. Desplázate por las imágenes para consultar el archivo.</p></noscript>
       </> : <p className={styles.note}>{laboratoryCopy.empty}</p>}
     </section>

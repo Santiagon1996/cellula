@@ -9,7 +9,6 @@ type Options = {
   rootRef: RefObject<HTMLDivElement | null>;
   sceneRef: RefObject<HTMLDivElement | null>;
   views: readonly LaboratoryView[];
-  exploring: boolean;
   blocked: boolean;
   onFront: (index: number) => void;
   onActivate: (index: number, source: HTMLElement, trigger: HTMLElement) => void;
@@ -23,12 +22,15 @@ export function useImageWheel(options: Options) {
     move: () => {}, select: () => {}, stop: () => {}, unblock: () => {},
   });
   const move = useCallback((index: number) => actions.current.move(index), []);
+  const stop = useCallback(() => {
+    if (rootRef.current?.dataset.axis === 'vertical') actions.current.stop();
+  }, [rootRef]);
   const select = useCallback((index: number, trigger: HTMLElement) => actions.current.select(index, trigger), []);
 
   useLayoutEffect(() => {
     const previous = settings.current;
     settings.current = options;
-    if (options.blocked || previous.exploring !== options.exploring) actions.current.stop();
+    if (options.blocked) actions.current.stop();
     if (previous.blocked && !options.blocked) actions.current.unblock();
   }, [options]);
 
@@ -36,6 +38,7 @@ export function useImageWheel(options: Options) {
     const root = rootRef.current, scene = sceneRef.current;
     if (!root || !scene) return;
     const cards = Array.from(scene.querySelectorAll<HTMLElement>('[data-wheel-card]'));
+    const ring = scene.querySelector<HTMLElement>('[data-wheel-ring]');
     const desktop = matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const state = { rotation: 0 };
@@ -60,6 +63,9 @@ export function useImageWheel(options: Options) {
       cards.forEach((card, index) => {
         const pose = imageWheelPose(index, state.rotation, geometry);
         card.style.transform = `translate3d(${pose.x}px, ${pose.y}px, ${pose.z}px) rotateX(${pose.rotateX}deg) rotateY(${pose.rotateY}deg)`;
+        // Mobile cards are projected individually, then painted by their actual center depth.
+        // This avoids intersections between tilted planes and never depends on the active index.
+        card.style.zIndex = geometry.axis === 'vertical' ? String(Math.round((pose.z - geometry.frontZ + 2 * geometry.radius) * 1000)) : '';
         card.dataset.depth = String(pose.z); card.dataset.angle = String(pose.angle);
         card.dataset.front = String(front === index);
       });
@@ -72,6 +78,7 @@ export function useImageWheel(options: Options) {
       root.dataset.axis = geometry.axis; root.dataset.reduced = String(reduced.matches);
       root.dataset.radius = String(geometry.radius);
       scene.style.perspective = `${geometry.perspective}px`;
+      if (ring) ring.style.perspective = geometry.axis === 'vertical' ? `${geometry.perspective}px` : '';
       cards.forEach((card, index) => {
         const size = geometry.dimensions[index];
         card.style.width = `${size.width}px`; card.style.height = `${size.height}px`;
@@ -123,7 +130,7 @@ export function useImageWheel(options: Options) {
       },
     };
     const pointerMove = (event: PointerEvent) => {
-      if (unavailable() || reduced.matches || views.length < 2) return;
+      if (unavailable() || views.length < 2) return;
       if (press && press.id === event.pointerId) {
         const delta = event.clientY - press.y;
         if (!press.moved && Math.abs(delta) < 7) return;
@@ -136,7 +143,7 @@ export function useImageWheel(options: Options) {
         while (press.samples.length > 2 && performance.now() - press.samples[0].time > 100) press.samples.shift();
         draw(); return;
       }
-      if (!desktop.matches || event.pointerType !== 'mouse' || event.buttons) return;
+      if (reduced.matches || !desktop.matches || event.pointerType !== 'mouse' || event.buttons) return;
       navigation?.kill(); navigation = undefined;
       const rect = root.getBoundingClientRect();
       target = angularCursorSpeed((event.clientX - rect.left - rect.width / 2) / (rect.width / 2));
@@ -145,8 +152,11 @@ export function useImageWheel(options: Options) {
     };
     const down = (event: PointerEvent) => {
       suppressClick = false;
-      if (desktop.matches || !settings.current.exploring || reduced.matches || unavailable() || views.length < 2 || event.isPrimary === false) return;
+      if (desktop.matches || unavailable() || views.length < 2 || event.isPrimary === false) return;
       stop();
+      // A gesture belongs to the wheel only when it starts on a photograph.
+      // Empty space keeps native pan-y; touch-action is decided before pointerdown.
+      if (!(event.target instanceof Element) || !event.target.closest('[data-wheel-card] button')) return;
       press = { id: event.pointerId, y: event.clientY, rotation: state.rotation, moved: false,
         samples: [{ time: performance.now(), rotation: state.rotation }] };
     };
@@ -156,6 +166,7 @@ export function useImageWheel(options: Options) {
       if (!previous.moved) return;
       suppressClick = true;
       if (event.type !== 'pointerup') { stop(); return; }
+      if (reduced.matches) { center(wheelFront(state.rotation, geometry)); return; }
       const first = previous.samples[0], latest = previous.samples[previous.samples.length - 1];
       const elapsed = Math.max(.016, (latest.time - first.time) / 1000);
       speed = Math.max(-2.2, Math.min(2.2, (latest.rotation - first.rotation) / elapsed));
@@ -189,5 +200,5 @@ export function useImageWheel(options: Options) {
       actions.current = { move: () => {}, select: () => {}, stop: () => {}, unblock: () => {} };
     };
   }, [rootRef, sceneRef, views]);
-  return { move, select };
+  return { move, select, stop };
 }

@@ -26,17 +26,16 @@
 .arrows { display: flex; gap: .75rem; }
 .arrows button { width: 48px; height: 48px; border: 1px solid currentColor; border-radius: 50%; font-size: 1.3rem; background: transparent; color: inherit; cursor: pointer; }
 .controls button:focus-visible { outline: 2px solid var(--laboratory-wheel-focus, var(--color-slate)); outline-offset: 4px; }
-.explore { display: none; padding: .8rem 1rem; min-height: 48px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; font: inherit; }
-.explore[aria-pressed='true'] { background: var(--color-black); color: var(--color-cream); }
 .note { font-size: .6875rem; line-height: 1.7; padding-inline: clamp(1.25rem, 5vw, 5rem); max-width: 56rem; margin-top: 1.5rem; }
 .note a { text-decoration: underline; }
 @media (max-width: 767px), (hover: none), (pointer: coarse) {
   .desktopHint { display: none; }
+  .hint { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .mobileHint { display: inline; }
-  .explore { display: inline-block; }
+  .controls, .interactionNote { display: none; }
   .clip { height: min(70svh, 44rem); min-height: 29rem; }
-  .clip[data-exploring='true'] { touch-action: pan-x pinch-zoom; }
+  /* Project each tilted card in 3D, then composite whole surfaces in geometric depth order. */
+  .clip[data-enhanced='true'][data-axis='vertical'] .ring { transform-style: flat; }
+  .clip[data-enhanced='true'][data-axis='vertical'] .card button { touch-action: pan-x pinch-zoom; }
   .ring { flex-direction: column; align-items: flex-start; }
-  .clip[data-reduced='true'] { touch-action: pan-y pinch-zoom; }
-  .wheel:has(.clip[data-reduced='true']) .explore { display: none; }
 }

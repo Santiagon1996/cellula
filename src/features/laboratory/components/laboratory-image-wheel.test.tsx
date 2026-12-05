@@ -115,24 +115,68 @@ describe('Laboratory production image wheel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Explorar Corriente de cielo, vista 1' }));
     expect(screen.getByRole('dialog', { name: 'Corriente de cielo' })).toBeVisible();
   });
-  it('leaves touch scrolling native until exploration is explicitly enabled, then rotates and continues with bounded inertia', () => {
+  it('starts touch rotation on photographs without a mode switch, leaving margins native and bounding inertia', () => {
     env.desktop = false;
     render(<LaboratorySection laboratories={demoLaboratories} />);
-    const root = viewport();
+    const root = viewport(), photo = root.querySelector('[data-wheel-card] button')!;
     pointer(root, 'pointerdown', 400, 150, 'touch'); pointer(root, 'pointermove', 320, 150, 'touch');
     expect(Number(root.getAttribute('data-rotation'))).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Explorar rueda' }));
-    pointer(root, 'pointerdown', 400, 150, 'touch'); env.clock = 30; pointer(root, 'pointermove', 350, 150, 'touch');
+    expect(root.setPointerCapture).not.toHaveBeenCalled();
+    pointer(photo, 'pointerdown', 400, 150, 'touch'); env.clock = 30; pointer(root, 'pointermove', 350, 150, 'touch');
     env.clock = 60; pointer(root, 'pointermove', 300, 150, 'touch');
     expect(Number(root.getAttribute('data-rotation'))).toBeLessThan(0);
+    expect(root.setPointerCapture).toHaveBeenCalledWith(1);
     pointer(root, 'pointerup', 300, 150, 'touch');
     const before = Number(root.getAttribute('data-rotation')); frame(16);
     expect(Number(root.getAttribute('data-rotation'))).toBeLessThan(before);
     pointer(root, 'pointerleave', 300, 150, 'touch'); expect(env.frames.size).toBeGreaterThan(0);
-    fireEvent.click(root.querySelector('[data-wheel-card] button')!);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Desplazar la página' }));
+    fireEvent.click(photo); expect(screen.queryByRole('dialog')).toBeNull();
+    pointer(root, 'pointerdown', 400, 8, 'touch');
     expect(env.frames.size).toBe(0); expect(document.body.style.overflow).toBe('');
+    const reverse = Number(root.getAttribute('data-rotation'));
+    pointer(photo, 'pointerdown', 300, 150, 'touch');
+    pointer(root, 'pointermove', 380, 150, 'touch');
+    expect(Number(root.getAttribute('data-rotation'))).toBeGreaterThan(reverse);
+    pointer(root, 'pointercancel', 380, 150, 'touch');
+    expect(env.frames.size).toBe(0); expect(root.releasePointerCapture).toHaveBeenCalledWith(1);
+  });
+  it('cancels a mobile drag on Escape and does not rotate until another photograph gesture', () => {
+    env.desktop = false;
+    render(<LaboratoryImageWheel laboratories={demoLaboratories} blocked={false} onSelect={vi.fn()} />);
+    const root = viewport(), photo = root.querySelector('[data-wheel-card] button')!;
+    pointer(photo, 'pointerdown', 400, 150, 'touch'); pointer(root, 'pointermove', 320, 150, 'touch');
+    const rotation = root.getAttribute('data-rotation');
+    fireEvent.keyDown(root, { key: 'Escape' });
+    pointer(root, 'pointermove', 200, 150, 'touch');
+    expect(root).toHaveAttribute('data-rotation', rotation);
+    expect(root).toHaveAttribute('data-dragging', 'false'); expect(env.frames.size).toBe(0);
+  });
+  it('orders mobile projected cards by depth through both directions without promoting the active index', () => {
+    env.desktop = false;
+    render(<LaboratoryImageWheel laboratories={demoLaboratories} blocked={false} onSelect={vi.fn()} />);
+    const root = viewport(), cards = [...root.querySelectorAll<HTMLElement>('[data-wheel-card]')];
+    expect(root.querySelector('[data-wheel-ring]')).toHaveStyle({ perspective: '850px' });
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'Home']) {
+      fireEvent.keyDown(root, { key });
+      const front = cards.find(card => card.dataset.front === 'true')!;
+      expect(Number(front.style.transform.match(/translate3d\(([^p]+)px/)?.[1])).toBeCloseTo(0, 10);
+      expect(Number(front.style.zIndex)).toBe(Math.max(...cards.map(card => Number(card.style.zIndex))));
+      for (const a of cards) for (const b of cards) {
+        if (Number(a.dataset.depth) > Number(b.dataset.depth) + .001) expect(Number(a.style.zIndex)).toBeGreaterThan(Number(b.style.zIndex));
+      }
+    }
+  });
+  it('allows direct touch selection and keyboard details with reduced motion and no inertia', () => {
+    env.desktop = false; env.reduced = true;
+    const onSelect = vi.fn();
+    render(<LaboratoryImageWheel laboratories={demoLaboratories} blocked={false} onSelect={onSelect} />);
+    const root = viewport(), photo = root.querySelector('[data-wheel-card] button')!;
+    pointer(photo, 'pointerdown', 400, 150, 'touch'); pointer(root, 'pointermove', 300, 150, 'touch'); pointer(root, 'pointerup', 300, 150, 'touch');
+    expect(Number(root.getAttribute('data-rotation'))).not.toBe(0);
+    expect(env.frames.size).toBe(0);
+    fireEvent.click(photo); expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(root, { key: 'Home' });
+    fireEvent.click(photo); expect(onSelect).toHaveBeenCalledOnce();
   });
   it('keeps reduced motion static and keyboard/manual navigation available', () => {
     env.reduced = true;

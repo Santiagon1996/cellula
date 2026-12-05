@@ -29,7 +29,9 @@ export function imageWheelPose(index: number, rotation: number, geometry: ImageW
   const along = Math.sin(angle) * geometry.radius;
   const z = geometry.frontZ + geometry.radius * (Math.cos(angle) - 1);
   const turn = Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle)) + .45) * .82 * 180 / Math.PI;
-  const cross = geometry.dimensions[index]?.cross ?? 0;
+  // Keep editorial offsets at the sides, but converge on the viewport axis at the front.
+  const offset = geometry.dimensions[index]?.cross ?? 0;
+  const cross = geometry.axis === 'vertical' ? offset * Math.sin(angle) ** 2 : offset;
   return { angle, x: geometry.axis === 'horizontal' ? along : cross,
     y: geometry.axis === 'vertical' ? along : cross, z,
     rotateX: geometry.axis === 'vertical' ? -turn : 0,
