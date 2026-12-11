@@ -24,11 +24,11 @@ describe('True image wheel geometry', () => {
     expect(Math.abs(side.x)).toBeCloseTo(geometry.radius);
     expect(Math.abs(rear.x)).toBeLessThan(.0001);
   });
-  it('preserves intrinsic aspect ratios, deterministic varied sizes and editorial offsets on resize', () => {
+  it('preserves the approved frame ratio and deterministic uniform responsive sizes', () => {
     const geometry = imageWheelGeometry(views, 300, 560, 'vertical');
     expect(geometry).toEqual(imageWheelGeometry(views, 300, 560, 'vertical'));
-    expect(new Set(geometry.dimensions.map(size => size.width)).size).toBeGreaterThan(2);
-    expect(new Set(geometry.dimensions.map(size => size.cross)).size).toBeGreaterThan(2);
+    expect(new Set(geometry.dimensions.map(size => size.width)).size).toBe(1);
+    expect(new Set(geometry.dimensions.map(size => size.cross)).size).toBe(1);
     geometry.dimensions.forEach((size, index) => expect(size.width / (size.height - 44)).toBeCloseTo(views[index].image.width / views[index].image.height));
     expect(imageWheelGeometry(views, 1000, 700, 'horizontal').radius).not.toBe(geometry.radius);
   });
@@ -77,14 +77,14 @@ describe('Mobile refinement invariants', () => {
       expect(pose.z).toBe(24); expect(pose.rotateX).toBeCloseTo(0, 10);
       const base = Math.min(width * .68, height * .38 * .8);
       const ratio = view.image.width / view.image.height;
-      const size = [1, .72, .93, .66, 1.08, .8, .9, .7][index];
+      const size = 1.08;
       const expectedWidth = Math.max(1, Math.min(base * size, width * .72, (height * .64 - 44) * ratio));
       expect(geometry.dimensions[index].width).toBe(expectedWidth);
       expect(geometry.dimensions[index].height).toBe(expectedWidth / ratio + 44);
       for (const delta of [-.6, -.2, .2, .6]) {
         const moving = imageWheelPose(index, rotation + delta, geometry);
         expect(moving.z).toBeCloseTo(24 + geometry.radius * (Math.cos(delta) - 1));
-        expect(moving.x).toBeCloseTo(geometry.dimensions[index].cross * Math.sin(delta) ** 2);
+        expect(moving.x).toBe(0);
       }
     });
   });
@@ -98,5 +98,50 @@ describe('Mobile refinement invariants', () => {
       expect(pose.rotateX).toBe(0);
       expect(pose.rotateY).toBe(Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle)) + .45) * .82 * 180 / Math.PI);
     });
+  });
+});
+
+describe('Uniform wheel presentation', () => {
+  it.each([[256, 532], [311, 568], [326, 591], [366, 652], [689, 737], [927, 553], [1310, 648]])('matches the previous maximum frame and preserves both orbit radii at %s x %s', (width, height) => {
+    for (const axis of ['horizontal', 'vertical'] as const) {
+      const horizontal = axis === 'horizontal';
+      const base = Math.min(horizontal ? Math.min(330, width * .25) : width * .68, height * (horizontal ? .48 : .38) * .8);
+      // Independent oracle for the approved pre-unification presentation.
+      const oldDimensions = views.map((view, index) => {
+        const ratio = view.image.width / view.image.height;
+        const cardWidth = Math.max(1, Math.min(base * [1, .72, .93, .66, 1.08, .8, .9, .7][index], width * (horizontal ? .45 : .72), (height * .64 - 44) * ratio));
+        return { width: cardWidth, height: cardWidth / ratio + 44 };
+      });
+      const geometry = imageWheelGeometry(views, width, height, axis);
+      const largest = oldDimensions.reduce((a, b) => a.width * a.height > b.width * b.height ? a : b);
+      geometry.dimensions.forEach(size => { expect(size.width).toBe(largest.width); expect(size.height).toBe(largest.height); });
+      const pitch = (horizontal ? oldDimensions[0].width : oldDimensions[0].height) + 20;
+      const oldRadius = Math.max(1, Math.min(pitch / (2 * Math.sin(Math.PI / 8)) * .84, horizontal ? width * .42 : height * .39));
+      expect(geometry.radius).toBe(oldRadius);
+      expect(geometry.perspective).toBe(horizontal ? 1000 : 850);
+      expect(geometry.frontZ).toBe(horizontal ? 36 : 24);
+    }
+  });
+  it('keeps every mobile card on the same axis through complete turns in both directions', () => {
+    const geometry = imageWheelGeometry(views, 326, 591, 'vertical');
+    expect(geometry.dimensions.every(size => size.cross === 0)).toBe(true);
+    for (let rotation = -TAU * 2; rotation <= TAU * 2; rotation += Math.PI / 36) {
+      const poses = views.map((_, index) => imageWheelPose(index, rotation, geometry));
+      poses.forEach(pose => {
+        expect(pose.x).toBe(0);
+        expect(pose.y).toBeCloseTo(Math.sin(pose.angle) * geometry.radius);
+        expect(pose.z).toBeCloseTo(24 + geometry.radius * (Math.cos(pose.angle) - 1));
+      });
+      expect(Math.max(...poses.map(pose => pose.z)) - Math.min(...poses.map(pose => pose.z))).toBeGreaterThan(geometry.radius);
+      expect(poses.some(pose => Math.abs(pose.rotateX) > 10)).toBe(true);
+      expect(poses.some(pose => pose.projectedScale < 1)).toBe(true);
+    }
+  });
+  it('shares a single presentation frame even when source image ratios differ', () => {
+    const mixed = views.map((view, index) => ({ ...view, image: { ...view.image, width: index % 2 ? 1600 : 800, height: index % 2 ? 900 : 1000 } }));
+    const geometry = imageWheelGeometry(mixed, 326, 591, 'vertical');
+    expect(new Set(geometry.dimensions.map(size => size.width)).size).toBe(1);
+    expect(new Set(geometry.dimensions.map(size => size.height)).size).toBe(1);
+    expect(mixed[1].image.width).toBe(1600);
   });
 });

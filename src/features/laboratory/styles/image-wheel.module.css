@@ -14,7 +14,7 @@
 .card button { display: flex; flex-direction: column; width: 100%; height: 100%; border: 0; padding: 0; background: var(--color-cream); color: var(--color-black); text-align: left; cursor: pointer; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .card button:focus-visible { outline: 3px solid var(--laboratory-wheel-focus, var(--color-slate)); outline-offset: 4px; }
 .media { position: relative; display: block; width: 100%; aspect-ratio: var(--wheel-ratio); }
-.media img { object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.media img { object-fit: cover; user-select: none; -webkit-user-drag: none; }
 .caption { display: flex; align-items: center; justify-content: space-between; gap: .5rem; height: 44px; padding: .5rem; box-sizing: border-box; font-size: .625rem; line-height: 1.25; }
 .clip[data-enhanced='true'] { overflow: hidden; }
 /* Clip outside the camera. Group opacity/filter/overflow on this chain would flatten the ring. */
