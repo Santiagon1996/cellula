@@ -24,7 +24,7 @@
 .questionStage { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 72svh; max-width: 90rem; margin-inline: auto; padding-block: 3.5rem 2rem; }
 .introAnnotation, .scrollNote, .declarationIndex, .valuesLabel, .conceptNumber, .nodeNumber, .organismCaption, .finaleKicker { font-family: var(--font-basis-mono); font-size: .62rem; font-weight: 400; line-height: 1.6; }
 .decomposeDescription, .ecosystemHint, .conceptDescription, .finaleDescription { font-family: var(--font-basis-mono); font-weight: 400; }
-.introParagraph { display: flex; flex-direction: column; gap: 1.2em; width: min(100%, 46ch); margin: 0 auto; color: var(--color-cream); font-family: var(--font-acid); font-size: clamp(1.25rem, 5vw, 1.5rem); font-weight: 400; line-height: 1.55; text-align: center; }
+.introParagraph { display: flex; flex-direction: column; gap: 1.2em; width: min(100%, 46ch); margin: 0 auto; color: var(--color-cream); font-family: var(--font-acid); font-size: clamp(1.375rem, 5.5vw, 1.65rem); font-weight: 400; line-height: 1.38; text-align: left; }
 .introClosing { padding-top: .6em; }
 .identity { position: relative; display: grid; align-content: center; min-height: 100svh; padding: clamp(4.5rem, 10svh, 8rem) clamp(1.25rem, 6vw, 5rem); color: var(--color-black); background: var(--about-surface); }
 .identityHeading { max-width: 16ch; margin: 0 auto clamp(3rem, 9svh, 7rem) !important; color: var(--color-blue); font-family: var(--font-acid); font-size: clamp(3.5rem, 12vw, 9rem); font-weight: 500; letter-spacing: -.06em; line-height: .92; text-align: center; }
@@ -135,10 +135,10 @@
   .declarationStage { min-height: 0; justify-content: flex-start; padding-top: 1.5rem; }
 }
 @media (min-width: 48rem) {
-  .introParagraph { font-size: clamp(1.5rem, 3vw, 1.875rem); }
+  .introParagraph { font-size: clamp(1.65rem, 3.3vw, 2.0625rem); }
 }
 @media (min-width: 75rem) {
-  .introParagraph { font-size: clamp(1.875rem, 2.5vw, 2.25rem); }
+  .introParagraph { font-size: clamp(2.0625rem, 2.75vw, 2.5rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .introParagraph { color: var(--color-cream); opacity: 1; transform: none; }

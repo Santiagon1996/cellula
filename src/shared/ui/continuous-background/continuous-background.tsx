@@ -87,10 +87,9 @@ export function ContinuousBackground() {
         const heroEnd = at(heroBottom);
         const copyBounds = copy.getBoundingClientRect();
         const copyBottom = copyBounds.bottom + window.scrollY;
-        // A long introduction remains in document flow. Each paragraph is fully
-        // revealed before its top enters the reading area and fades only after
-        // its last line has passed it. Short copy can share a single envelope.
-        const readingTargets = copyBounds.height <= viewport * 0.76 || !paragraphs.length ? [copy] : paragraphs;
+        // Each paragraph owns its reading interval, even when the complete copy
+        // fits in a tall viewport. The parent stays opaque during every interval.
+        const readingTargets = paragraphs.length ? paragraphs : [copy];
         for (const target of readingTargets) {
           const bounds = target.getBoundingClientRect();
           const top = bounds.top + window.scrollY;
@@ -276,7 +275,16 @@ export function ContinuousBackground() {
         onRefresh: () => timeline.progress(getScrollProgress()),
       });
 
+      // Font metrics may settle after setup or change after a later font load.
+      // Refresh the existing owner so its editorial and background geometry agree.
+      let disposed = false;
+      const refreshTypography = () => { if (!disposed) ScrollTrigger.refresh(); };
+      document.fonts?.addEventListener?.('loadingdone', refreshTypography);
+      void document.fonts?.ready.then(refreshTypography);
+
       return () => {
+        disposed = true;
+        document.fonts?.removeEventListener?.('loadingdone', refreshTypography);
         delete root.dataset.chromaticMotion;
         photographs.forEach(({ element }) => { delete element.dataset.chromaticPhotographReady; });
         ScrollTrigger.removeEventListener('refreshInit', rebuildSequence);

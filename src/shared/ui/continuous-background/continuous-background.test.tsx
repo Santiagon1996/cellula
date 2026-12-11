@@ -21,6 +21,7 @@ const motion = vi.hoisted(() => ({
   revert: vi.fn(),
   addEventListener: vi.fn(),
   removeEventListener: vi.fn(),
+  refresh: vi.fn(),
   timeline: vi.fn(),
   set: vi.fn(),
   cleanups: [] as Array<() => void>,
@@ -44,6 +45,7 @@ vi.mock('@gsap/react', () => ({
 
 vi.mock('gsap/ScrollTrigger', () => ({
   ScrollTrigger: {
+    refresh: motion.refresh,
     addEventListener: motion.addEventListener,
     removeEventListener: motion.removeEventListener,
     create: (options: TriggerOptions) => {
@@ -140,6 +142,7 @@ beforeEach(() => {
   motion.removeEventListener.mockReset();
   motion.timeline.mockReset();
   motion.set.mockReset();
+  motion.refresh.mockReset();
   motion.timelines = [];
   motion.triggers = [];
   motion.cleanups = [];
@@ -391,6 +394,59 @@ describe('ContinuousBackground', () => {
     expect(motion.triggers[0]!.kill).toHaveBeenCalledOnce();
   });
 
+  it.each([500, 1700, 5500])('keeps individual reading intervals at copy height %ipx, including tall paragraphs and restored scroll', (copyHeight) => {
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 1600 });
+    const step = copyHeight / 5, paragraphHeight = step - 12, range = Math.max(3300, 1300 + copyHeight);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      let top = 0, height = 0;
+      if (this.matches('.home-hero')) height = 900;
+      if (this.matches('[data-chromatic-intro]')) { top = 900; height = range - 900; }
+      if (this.matches('[data-introduction-copy]')) { top = 1100; height = copyHeight; }
+      if (this.matches('[data-introduction-paragraph]')) { top = 1100 + [...this.parentElement!.children].indexOf(this) * step; height = paragraphHeight; }
+      return { top: top - window.scrollY, bottom: top + height - window.scrollY, height, left: 0, right: 768, width: 768, x: 0, y: top - window.scrollY, toJSON: () => ({}) };
+    });
+    const { unmount } = renderBackground(true);
+    const timeline = motion.timelines[0]!, viewport = window.innerHeight;
+    expect(timeline.fromTo.mock.calls.some(([target]) => target === document.querySelector('[data-introduction-copy]'))).toBe(false);
+    for (const [index, paragraph] of [...document.querySelectorAll('[data-introduction-paragraph]')].entries()) {
+      const top = 1100 + index * step, bottom = top + paragraphHeight;
+      const reveal = timeline.fromTo.mock.calls.find(([target]) => target === paragraph)!;
+      const fade = timeline.to.mock.calls.find(([target]) => target === paragraph)!;
+      const revealEnd = (reveal[3] + reveal[2].duration) * range;
+      const fadeStart = fade[2] * range;
+      expect(revealEnd).toBeCloseTo(top - viewport * .78);
+      expect(fadeStart).toBeCloseTo(bottom - viewport * .16);
+      expect(fadeStart).toBeGreaterThan(revealEnd);
+      expect((fade[2] + fade[1].duration) * range).toBeCloseTo(bottom + viewport * .02);
+      expect((fadeStart - revealEnd) / (bottom + viewport * .02 - (top - viewport * .94))).toBeGreaterThan(.6);
+    }
+    expect(timeline.progress).toHaveBeenLastCalledWith(1600 / range);
+    motion.addEventListener.mock.calls[0]![1]();
+    expect(timeline.progress).toHaveBeenLastCalledWith(1600 / range);
+    expect(motion.timelines).toHaveLength(1); expect(motion.triggers).toHaveLength(1);
+    unmount();
+  });
+
+  it('refreshes the existing owner after font readiness and later font loads, then cleans up', async () => {
+    const previous = Object.getOwnPropertyDescriptor(document, 'fonts');
+    const fonts = new EventTarget();
+    let ready!: () => void;
+    Object.defineProperty(fonts, 'ready', { value: new Promise<void>(resolve => { ready = resolve; }) });
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    try {
+      const { unmount } = renderBackground(true);
+      ready(); await Promise.resolve();
+      expect(motion.refresh).toHaveBeenCalledTimes(1);
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(motion.refresh).toHaveBeenCalledTimes(2);
+      unmount();
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(motion.refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      if (previous) Object.defineProperty(document, 'fonts', previous);
+      else Reflect.deleteProperty(document, 'fonts');
+    }
+  });
   it('lets long copy scroll naturally and holds each paragraph until its last line leaves the reading area', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       let top = 0;
