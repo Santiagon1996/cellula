@@ -62,11 +62,14 @@ export function ContinuousBackground() {
           .set(slate, { opacity: 1 }, 0)
           .set(gradient, { opacity: 1 }, 0)
           .set(cream, { opacity: 1 }, 0)
-          .set([copy, ...paragraphs], { opacity: 1, y: 0 }, 0)
+          .set([copy, ...paragraphs], { y: 0 }, 0)
+          .set(copy, { opacity: 1 }, 0)
           .set(copy, { color: creamColor }, 0);
 
-        // Measure layout without translations left by the previous scroll position.
-        gsap.set([copy, ...paragraphs], { opacity: 1, y: 0 });
+        // Measure layout without the existing reveal translations. Do not reset
+        // paragraph opacity to 1 before initializing the paused timeline.
+        gsap.set([copy, ...paragraphs], { y: 0 });
+        gsap.set(copy, { opacity: 1 });
         const heroTop = hero.getBoundingClientRect().top + window.scrollY;
         const heroBottom = heroTop + hero.getBoundingClientRect().height;
         const introTop = intro.getBoundingClientRect().top + window.scrollY;
@@ -90,20 +93,28 @@ export function ContinuousBackground() {
         // Each paragraph owns its reading interval, even when the complete copy
         // fits in a tall viewport. The parent stays opaque during every interval.
         const readingTargets = paragraphs.length ? paragraphs : [copy];
+        // A paused timeline at progress zero may not render its starting set.
+        // Initialize only editorial targets before applying the measured progress.
+        gsap.set(readingTargets, { opacity: 0 });
+        const minimumInterval = .001;
         for (const target of readingTargets) {
           const bounds = target.getBoundingClientRect();
           const top = bounds.top + window.scrollY;
           const bottom = top + bounds.height;
-          const revealStart = at(top - viewport * 0.94);
-          const revealEnd = at(top - viewport * 0.78);
-          const fadeStart = at(Math.max(top - viewport * 0.78, bottom - viewport * 0.16));
-          const fadeEnd = at(bottom + viewport * 0.02);
+          // Reserve ordered intervals even if layout is momentarily collapsed,
+          // without extending the shared timeline beyond its existing range.
+          const revealStart = Math.min(at(top - viewport * 0.94), 1 - minimumInterval * 2);
+          const revealEnd = Math.min(1 - minimumInterval, Math.max(revealStart + minimumInterval, at(top - viewport * 0.78)));
+          const fadeStart = Math.min(1 - minimumInterval, Math.max(revealEnd, at(bottom - viewport * 0.16)));
+          const fadeEnd = Math.min(1, Math.max(fadeStart + minimumInterval, at(bottom + viewport * 0.02)));
           timeline
             .set(target, { opacity: 0, y: 12 }, 0)
             .fromTo(target, { opacity: 0, y: 12 }, {
-              opacity: 1, y: 0, duration: Math.max(revealEnd - revealStart, 0.001), immediateRender: false,
+              opacity: 1, y: 0, duration: revealEnd - revealStart, immediateRender: false,
             }, revealStart)
-            .to(target, { opacity: 0, y: -8, duration: Math.max(fadeEnd - fadeStart, 0.001) }, fadeStart);
+            .fromTo(target, { opacity: 1, y: 0 }, {
+              opacity: 0, y: -8, duration: fadeEnd - fadeStart, immediateRender: false,
+            }, fadeStart);
         }
         // Retire Slate over the measured closing-to-heading journey. Keep its
         // opaque edge behind the closing lines until they leave the viewport.

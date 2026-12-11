@@ -175,6 +175,11 @@ afterEach(() => {
   else Reflect.deleteProperty(window, 'innerWidth');
 });
 
+function editorialFade(timeline: typeof motion.timelines[number], target: Element | null) {
+  const tween = timeline.fromTo.mock.calls.find(([element, from, to]) => element === target && from.opacity === 1 && to.opacity === 0);
+  expect(tween).toBeDefined();
+  return [tween![0], tween![2], tween![3]] as const;
+}
 describe('ContinuousBackground', () => {
   it('shares focus, masks and one progress owner across Cream Featured and the unchanged Slate Laboratory', () => {
     Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
@@ -308,7 +313,7 @@ describe('ContinuousBackground', () => {
     const mask = timeline.fromTo.mock.calls.find(([target, , vars]) => target === slate && vars['--chromatic-transition-end'] === '0px')!;
     const copy = document.querySelector('[data-introduction-copy]');
     const reveal = timeline.fromTo.mock.calls.find(([target]) => target === copy)!;
-    const textFade = timeline.to.mock.calls.find(([target]) => target === copy)!;
+    const textFade = editorialFade(timeline, copy);
     const sourceFade = timeline.fromTo.mock.calls.find(([target, , vars]) => target === slate && vars.opacity === 0)!;
     const start = mask[3] * 2400;
     const end = (mask[3] + mask[2].duration) * 2400;
@@ -411,7 +416,7 @@ describe('ContinuousBackground', () => {
     for (const [index, paragraph] of [...document.querySelectorAll('[data-introduction-paragraph]')].entries()) {
       const top = 1100 + index * step, bottom = top + paragraphHeight;
       const reveal = timeline.fromTo.mock.calls.find(([target]) => target === paragraph)!;
-      const fade = timeline.to.mock.calls.find(([target]) => target === paragraph)!;
+      const fade = editorialFade(timeline, paragraph);
       const revealEnd = (reveal[3] + reveal[2].duration) * range;
       const fadeStart = fade[2] * range;
       expect(revealEnd).toBeCloseTo(top - viewport * .78);
@@ -447,6 +452,27 @@ describe('ContinuousBackground', () => {
       else Reflect.deleteProperty(document, 'fonts');
     }
   });
+  it('initializes editorial targets only and keeps collapsed-layout intervals ordered inside the shared range', () => {
+    renderBackground(true);
+    const paragraphs = [...document.querySelectorAll('[data-introduction-paragraph]')];
+    expect(motion.set).toHaveBeenCalledWith(paragraphs, { opacity: 0 });
+    const timeline = motion.timelines[0]!;
+    for (const paragraph of paragraphs) {
+      const entry = timeline.fromTo.mock.calls.find(([target, from, to]) => target === paragraph && from.opacity === 0 && to.opacity === 1)!;
+      const exit = timeline.fromTo.mock.calls.find(([target, from, to]) => target === paragraph && from.opacity === 1 && to.opacity === 0)!;
+      const revealStart = entry[3], revealEnd = entry[3] + entry[2].duration;
+      const fadeStart = exit[3], fadeEnd = exit[3] + exit[2].duration;
+      expect(revealStart).toBeGreaterThanOrEqual(0);
+      expect(revealStart).toBeLessThan(revealEnd);
+      expect(revealEnd).toBeLessThanOrEqual(fadeStart);
+      expect(fadeStart).toBeLessThan(fadeEnd);
+      expect(fadeEnd).toBeLessThanOrEqual(1);
+      expect(entry[1]).toEqual({ opacity: 0, y: 12 });
+      expect(exit[1]).toEqual({ opacity: 1, y: 0 });
+      expect(entry[2].y).toBe(0);
+      expect(exit[2].y).toBe(-8);
+    }
+  });
   it('lets long copy scroll naturally and holds each paragraph until its last line leaves the reading area', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       let top = 0;
@@ -464,7 +490,7 @@ describe('ContinuousBackground', () => {
     for (const [index, paragraph] of Array.from(paragraphs).entries()) {
       const top = 1100 + index * 340;
       const reveal = timeline.fromTo.mock.calls.find(([target]) => target === paragraph)!;
-      const fade = timeline.to.mock.calls.find(([target]) => target === paragraph)!;
+      const fade = editorialFade(timeline, paragraph);
       const revealEnd = reveal[3] + reveal[2].duration;
       expect(revealEnd * 3000).toBeCloseTo(top - viewport * .78);
       expect(fade[2] * 3000).toBeCloseTo(top + 280 - viewport * .16);
@@ -546,9 +572,10 @@ describe('ContinuousBackground', () => {
       expect.objectContaining({ '--chromatic-edge-fade': '48%', ease: 'power2.out', immediateRender: false }),
       expect.any(Number),
     );
-    expect(motion.timelines[0]!.to).toHaveBeenCalledWith(
+    expect(motion.timelines[0]!.fromTo).toHaveBeenCalledWith(
       document.querySelector('[data-introduction-copy]'),
-      expect.objectContaining({ opacity: 0, y: -8 }),
+      { opacity: 1, y: 0 },
+      expect.objectContaining({ opacity: 0, y: -8, immediateRender: false }),
       expect.any(Number),
     );
     expect(motion.addEventListener).toHaveBeenCalledWith('refreshInit', expect.any(Function));
